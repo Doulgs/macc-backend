@@ -1,0 +1,112 @@
+spring:
+  application:
+    name: macc-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/macc}
+    username: ${DB_USER:finance_app}
+    password: ${DB_PASSWORD:}
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/macc}
+    user: ${FLYWAY_USER:postgres}
+    password: ${FLYWAY_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  task:
+    scheduling:
+      pool:
+        size: 2
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: none
+  error:
+    include-message: never
+  shutdown: graceful
+  max-http-request-header-size: 12KB
+management:
+  health:
+    mail:
+      enabled: ${SMTP_HEALTH_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+springdoc:
+  paths-to-match: /api/v1/**
+macc:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  public-hosts: ${MACC_PUBLIC_HOSTS:localhost,127.0.0.1,macc.local}
+  bff-secret: ${BACKEND_BFF_SECRET:}
+  jwt-private-key: ${JWT_PRIVATE_KEY:}
+  jwt-public-key: ${JWT_PUBLIC_KEY:}
+  mail-from: ${SMTP_FROM:}
+  dev-mode: ${MACC_DEV_MODE:false}
+  require-email-verification: ${MACC_REQUIRE_EMAIL_VERIFICATION:true}
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+logging:
+  structured:
+    format:
+      console: ecs
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: debug
+    import: optional:file:./.env[.properties]
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:${DEBUG_DB_PORT:15434}/macc
+    password: ${DEBUG_DB_PASSWORD:macc-debug-runtime}
+  flyway:
+    url: ${spring.datasource.url}
+    password: ${DEBUG_POSTGRES_PASSWORD:macc-debug-migrator}
+  mail:
+    host: 127.0.0.1
+    port: ${DEBUG_SMTP_PORT:11025}
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+      mail.smtp.starttls.required: false
+server:
+  address: 127.0.0.1
+  port: ${DEBUG_API_PORT:18090}
+macc:
+  mail-key: ${DEBUG_MAIL_KEY:}
+  dev-mode: true
+  require-email-verification: false
+  mail-from: macc@example.test

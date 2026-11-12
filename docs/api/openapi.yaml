@@ -1,0 +1,4172 @@
+openapi: 3.1.0
+info:
+  title: MACC Gestão API
+  description: Valores monetários decimais são serializados como strings. IDs de domínio
+    são UUID v7.
+  version: 1.0.0
+servers:
+- url: /
+  description: Origem da API
+paths:
+  /api/v1/platform/accounts/{id}/features/{key}:
+    put:
+      tags:
+      - platform-controller
+      operationId: changeFeature
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/workflows:
+    get:
+      tags:
+      - workflow-controller
+      operationId: list
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - workflow-controller
+      operationId: create
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Input"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+  /api/v1/workflows/{id}/publish:
+    post:
+      tags:
+      - workflow-controller
+      operationId: publish
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+  /api/v1/workflows/{id}/pause:
+    post:
+      tags:
+      - workflow-controller
+      operationId: pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+  /api/v1/transfers:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_1
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: transfer
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Transfer"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/transactions:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_2
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createEntry
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Entry"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/transactions/{id}/{action}:
+    post:
+      tags:
+      - finance-controller
+      operationId: entryCommand
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reverse"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/sales:
+    get:
+      tags:
+      - sales-controller
+      operationId: list_3
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - sales-controller
+      operationId: create_1
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Sale"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/sales/{id}/{action}:
+    post:
+      tags:
+      - sales-controller
+      operationId: command
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/payables/{id}/payments:
+    post:
+      tags:
+      - finance-controller
+      operationId: payment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Payment"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/receivables/{id}/payments:
+    post:
+      tags:
+      - finance-controller
+      operationId: payment_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Payment"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/payables/{id}/cancel:
+    post:
+      tags:
+      - finance-controller
+      operationId: cancelObligation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/receivables/{id}/cancel:
+    post:
+      tags:
+      - finance-controller
+      operationId: cancelObligation_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/receivables:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_4
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createObligation
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Obligation"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/payables:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_5
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createObligation_1
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Obligation"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/platform/whitelabels:
+    get:
+      tags:
+      - platform-controller
+      operationId: brands
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+    post:
+      tags:
+      - platform-controller
+      operationId: createBrand
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandInput"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/platform/whitelabels/{id}/domains:
+    get:
+      tags:
+      - platform-controller
+      operationId: domains
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+    post:
+      tags:
+      - platform-controller
+      operationId: addDomain
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DomainInput"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/platform/whitelabels/{id}/domains/{domainId}/verify:
+    post:
+      tags:
+      - platform-controller
+      operationId: verifyDomain
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: domainId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/platform/unlock:
+    post:
+      tags:
+      - platform-controller
+      operationId: unlock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Code"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Unlock"
+      security:
+      - bearerAuth: []
+  /api/v1/payments/{id}/reverse:
+    post:
+      tags:
+      - finance-controller
+      operationId: reversePayment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reverse"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/notifications/{id}/read:
+    post:
+      tags:
+      - workflow-controller
+      operationId: read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/invitations/accept:
+    post:
+      tags:
+      - identity-controller
+      operationId: accept
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Accept"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Session"
+  /api/v1/invitations:
+    post:
+      tags:
+      - identity-controller
+      operationId: invite
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Invite"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+  /api/v1/users:
+    get:
+      tags:
+      - identity-controller
+      operationId: memberships
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - identity-controller
+      operationId: invite_1
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Invite"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+  /api/v1/financial-categories:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_6
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createCategory
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Category"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/categories:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_7
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createCategory_1
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Category"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/financial-accounts:
+    get:
+      tags:
+      - finance-controller
+      operationId: list_8
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: financialAccountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - finance-controller
+      operationId: createAccount
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Account"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/exports:
+    post:
+      tags:
+      - report-controller
+      operationId: export
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
+  /api/v1/customers:
+    get:
+      tags:
+      - sales-controller
+      operationId: list_9
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - sales-controller
+      operationId: customer
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Customer"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/companies:
+    get:
+      tags:
+      - identity-controller
+      operationId: companies
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - identity-controller
+      operationId: createCompany
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+  /api/v1/catalog-items:
+    get:
+      tags:
+      - sales-controller
+      operationId: list_10
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - sales-controller
+      operationId: catalog
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Catalog"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/budgets:
+    get:
+      tags:
+      - budget-controller
+      operationId: list_11
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - budget-controller
+      operationId: create_2
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Write"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/budgets/{id}/{action}:
+    post:
+      tags:
+      - budget-controller
+      operationId: command_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/auth/verify-email:
+    post:
+      tags:
+      - identity-controller
+      operationId: verify
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Verify"
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /api/v1/auth/reset-password:
+    post:
+      tags:
+      - identity-controller
+      operationId: reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reset"
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /api/v1/auth/resend-verification:
+    post:
+      tags:
+      - identity-controller
+      operationId: resend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailAction"
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /api/v1/auth/register:
+    post:
+      tags:
+      - identity-controller
+      operationId: register
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Register"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Session"
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - identity-controller
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Refresh"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Session"
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - identity-controller
+      operationId: logout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Logout"
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/auth/login:
+    post:
+      tags:
+      - identity-controller
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Login"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Session"
+  /api/v1/auth/forgot-password:
+    post:
+      tags:
+      - identity-controller
+      operationId: forgot
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailAction"
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /api/v1/workflows/{id}:
+    get:
+      tags:
+      - workflow-controller
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - workflow-controller
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Input"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+      security:
+      - bearerAuth: []
+  /api/v1/transactions/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchEntry
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/sales/{id}:
+    get:
+      tags:
+      - sales-controller
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - sales-controller
+      operationId: patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Sale"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/receivables/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchObligation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObligationPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/payables/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchObligation_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObligationPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/platform/whitelabels/{id}:
+    patch:
+      tags:
+      - platform-controller
+      operationId: changeBrand
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/platform/accounts/{id}:
+    patch:
+      tags:
+      - platform-controller
+      operationId: changeAccount
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/memberships/{id}:
+    patch:
+      tags:
+      - identity-controller
+      operationId: patchMembership
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+  /api/v1/financial-categories/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchCategory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/categories/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_6
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchCategory_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/financial-accounts/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_7
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - finance-controller
+      operationId: patchAccount
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/customers/{id}:
+    get:
+      tags:
+      - sales-controller
+      operationId: get_8
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - sales-controller
+      operationId: patchCustomer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Customer"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/companies/{id}:
+    patch:
+      tags:
+      - identity-controller
+      operationId: patchCompany
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+  /api/v1/catalog-items/{id}:
+    get:
+      tags:
+      - sales-controller
+      operationId: get_9
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - sales-controller
+      operationId: patchCatalog
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Catalog"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/budgets/{id}:
+    get:
+      tags:
+      - budget-controller
+      operationId: get_10
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - budget-controller
+      operationId: patch_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Write"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/workflows/{id}/runs:
+    get:
+      tags:
+      - workflow-controller
+      operationId: runs
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Run"
+      security:
+      - bearerAuth: []
+  /api/v1/reports/{kind}:
+    get:
+      tags:
+      - report-controller
+      operationId: report
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: accountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/public/branding:
+    get:
+      tags:
+      - identity-controller
+      operationId: branding
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/platform/accounts:
+    get:
+      tags:
+      - platform-controller
+      operationId: accounts
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/platform/accounts/{id}/features:
+    get:
+      tags:
+      - platform-controller
+      operationId: features
+      parameters:
+      - name: X-MACC-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/notifications:
+    get:
+      tags:
+      - workflow-controller
+      operationId: notifications
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notice"
+      security:
+      - bearerAuth: []
+  /api/v1/memberships:
+    get:
+      tags:
+      - identity-controller
+      operationId: memberships_1
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/transfers/{id}:
+    get:
+      tags:
+      - finance-controller
+      operationId: get_11
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/dashboard/{kind}:
+    get:
+      tags:
+      - report-controller
+      operationId: dashboard
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: accountId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
+  /api/v1/auth/me:
+    get:
+      tags:
+      - identity-controller
+      operationId: me
+      parameters:
+      - name: X-Company-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona a empresa padrão autorizada."
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    FeatureInput:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        companyLimit:
+          type: integer
+          format: int32
+          maximum: 10000
+          minimum: 1
+        seatLimit:
+          type: integer
+          format: int32
+          maximum: 100000
+          minimum: 1
+      required:
+      - enabled
+    Edge:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        branch:
+          type: string
+    Input:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        definition:
+          $ref: "#/components/schemas/WorkflowGraph"
+        revision:
+          type: integer
+          format: int32
+      required:
+      - definition
+      - name
+    Node:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        kind:
+          type: string
+        days:
+          type: integer
+          format: int32
+        amount:
+          type: number
+        x:
+          type: number
+          format: double
+        "y":
+          type: number
+          format: double
+    WorkflowGraph:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Edge"
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+        publishedVersion:
+          type: integer
+          format: int32
+        definition:
+          $ref: "#/components/schemas/WorkflowGraph"
+        revision:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+    Transfer:
+      type: object
+      properties:
+        sourceAccountId:
+          type: string
+          format: uuid
+        destinationAccountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          minLength: 1
+        effectiveDate:
+          type: string
+          format: date
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - destinationAccountId
+      - effectiveDate
+      - sourceAccountId
+    Entry:
+      type: object
+      properties:
+        financialAccountId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          minLength: 1
+          pattern: INCOME|EXPENSE|ADJUSTMENT
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        amount:
+          type: string
+          minLength: 1
+        currency:
+          type: string
+          pattern: BRL
+        effectiveDate:
+          type: string
+          format: date
+        status:
+          type: string
+          pattern: DRAFT|SCHEDULED|CONFIRMED
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - description
+      - effectiveDate
+      - financialAccountId
+      - type
+    Reverse:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 240
+          minLength: 0
+        effectiveDate:
+          type: string
+          format: date
+    Item:
+      type: object
+      properties:
+        catalogItemId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        quantity:
+          type: string
+          minLength: 1
+        unitPrice:
+          type: string
+        discountAmount:
+          type: string
+      required:
+      - quantity
+    Sale:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+          maxItems: 200
+          minItems: 1
+        installmentCount:
+          type: integer
+          format: int32
+          maximum: 36
+          minimum: 1
+        firstDueDate:
+          type: string
+          format: date
+        intervalDays:
+          type: integer
+          format: int32
+          maximum: 365
+          minimum: 1
+        taxTotal:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 0
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - customerId
+      - firstDueDate
+      - installmentCount
+      - items
+    Command:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 0
+        reason:
+          type: string
+          maxLength: 240
+          minLength: 0
+    Payment:
+      type: object
+      properties:
+        financialAccountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          minLength: 1
+        paidAt:
+          type: string
+          maxLength: 50
+          minLength: 0
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - financialAccountId
+    Obligation:
+      type: object
+      properties:
+        supplierName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        customerId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        originalAmount:
+          type: string
+        amount:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        categoryId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - description
+      - dueDate
+    BrandInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        slug:
+          type: string
+          pattern: "[a-z][a-z0-9-]{1,94}[a-z0-9]"
+        domain:
+          type: string
+          maxLength: 253
+          minLength: 0
+        logoUrl:
+          type: string
+          maxLength: 800
+          minLength: 0
+        primaryColor:
+          type: string
+          pattern: "#[A-Fa-f0-9]{6}"
+      required:
+      - name
+      - primaryColor
+    DomainInput:
+      type: object
+      properties:
+        hostname:
+          type: string
+          maxLength: 253
+          minLength: 0
+      required:
+      - hostname
+    Code:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: "[0-9]{6}"
+      required:
+      - code
+    Unlock:
+      type: object
+      properties:
+        grant:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+    Accept:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        token:
+          type: string
+          maxLength: 96
+          minLength: 0
+        fullName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        password:
+          type: string
+          maxLength: 72
+          minLength: 10
+      required:
+      - password
+      - token
+      - workspaceSlug
+    Session:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+        workspaceSlug:
+          type: string
+        activeCompanyId:
+          type: string
+          format: uuid
+    Invite:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        companyId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          minLength: 1
+          pattern: ADMIN|FINANCE|SALES|VIEWER
+      required:
+      - companyId
+      - email
+      - role
+    Category:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        kind:
+          type: string
+          minLength: 1
+          pattern: INCOME|EXPENSE
+        parentId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - kind
+      - name
+    Account:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        type:
+          type: string
+          minLength: 1
+          pattern: BANK|CHECKING|SAVINGS|CASH|WALLET|CREDIT|CREDIT_CARD|INVESTMENT|OTHER
+        currency:
+          type: string
+          pattern: BRL
+        institution:
+          type: string
+          maxLength: 160
+          minLength: 0
+        initialBalance:
+          type: string
+        openingDate:
+          type: string
+          format: date
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - name
+      - type
+    ExportInput:
+      type: object
+      properties:
+        report:
+          type: string
+          pattern: cashflow|categories|aging|sales|sales-items|dre
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        accountId:
+          type: string
+          format: uuid
+      required:
+      - report
+    Customer:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        documentType:
+          type: string
+          maxLength: 16
+          minLength: 0
+        documentNumber:
+          type: string
+          maxLength: 32
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        phone:
+          type: string
+          maxLength: 40
+          minLength: 0
+        address:
+          type: string
+          maxLength: 500
+          minLength: 0
+        status:
+          type: string
+          pattern: ACTIVE|ARCHIVED
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - name
+    CompanyInput:
+      type: object
+      properties:
+        legalName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        tradeName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        documentType:
+          type: string
+          maxLength: 16
+          minLength: 0
+        documentNumber:
+          type: string
+          maxLength: 32
+          minLength: 0
+        currency:
+          type: string
+          pattern: BRL
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - legalName
+    Catalog:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        kind:
+          type: string
+          minLength: 1
+          pattern: PRODUCT|SERVICE
+        sku:
+          type: string
+          maxLength: 60
+          minLength: 0
+        unit:
+          type: string
+          maxLength: 24
+          minLength: 0
+        basePrice:
+          type: string
+          minLength: 1
+        currency:
+          type: string
+          pattern: BRL
+        status:
+          type: string
+          pattern: ACTIVE|ARCHIVED
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - basePrice
+      - kind
+      - name
+    Line:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        limitAmount:
+          type: string
+          minLength: 1
+        alertPercentage:
+          type: string
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - categoryId
+      - limitAmount
+    Write:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int32
+          minimum: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+          maxItems: 150
+          minItems: 1
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - name
+      - periodEnd
+      - periodStart
+    Verify:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        token:
+          type: string
+          maxLength: 96
+          minLength: 0
+      required:
+      - token
+      - workspaceSlug
+    Reset:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        token:
+          type: string
+          maxLength: 96
+          minLength: 0
+        password:
+          type: string
+          maxLength: 72
+          minLength: 10
+      required:
+      - password
+      - token
+      - workspaceSlug
+    EmailAction:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+      required:
+      - email
+      - workspaceSlug
+    Register:
+      type: object
+      properties:
+        fullName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          maxLength: 72
+          minLength: 10
+        company:
+          $ref: "#/components/schemas/CompanyInput"
+      required:
+      - company
+      - email
+      - fullName
+      - password
+    Refresh:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        refreshToken:
+          type: string
+          maxLength: 96
+          minLength: 0
+      required:
+      - refreshToken
+      - workspaceSlug
+    Logout:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          maxLength: 96
+          minLength: 0
+    Login:
+      type: object
+      properties:
+        workspaceSlug:
+          type: string
+          maxLength: 96
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          maxLength: 72
+          minLength: 0
+      required:
+      - email
+      - password
+      - workspaceSlug
+    EntryPatch:
+      type: object
+      properties:
+        financialAccountId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        amount:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        status:
+          type: string
+          pattern: DRAFT|SCHEDULED
+    ObligationPatch:
+      type: object
+      properties:
+        supplierName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        customerId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 240
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
+        categoryId:
+          type: string
+          format: uuid
+    AccountInput:
+      type: object
+      properties:
+        status:
+          type: string
+          pattern: ACTIVE|SUSPENDED
+      required:
+      - status
+    MembershipPatch:
+      type: object
+      properties:
+        role:
+          type: string
+          pattern: ADMIN|FINANCE|SALES|VIEWER
+        status:
+          type: string
+          pattern: ACTIVE|REVOKED
+    CategoryPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        kind:
+          type: string
+          pattern: INCOME|EXPENSE
+        parentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          pattern: ACTIVE|ARCHIVED
+    AccountPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 0
+        type:
+          type: string
+          pattern: BANK|CHECKING|SAVINGS|CASH|WALLET|CREDIT|CREDIT_CARD|INVESTMENT|OTHER
+        institution:
+          type: string
+          maxLength: 160
+          minLength: 0
+        status:
+          type: string
+          pattern: ACTIVE|ARCHIVED
+    CompanyPatch:
+      type: object
+      properties:
+        legalName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        tradeName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        documentType:
+          type: string
+          maxLength: 16
+          minLength: 0
+        documentNumber:
+          type: string
+          maxLength: 32
+          minLength: 0
+        currency:
+          type: string
+          pattern: BRL
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 0
+    Run:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int32
+        status:
+          type: string
+        triggerKind:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        errorCode:
+          type: string
+        attempts:
+          type: integer
+          format: int32
+    Notice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        payload: {}
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    platformGrant:
+      type: apiKey
+      name: X-MACC-Platform-Grant
+      in: header

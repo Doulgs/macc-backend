@@ -1,0 +1,7 @@
+.gradle
+build
+.git
+.env
+
+.secrets
+.backups

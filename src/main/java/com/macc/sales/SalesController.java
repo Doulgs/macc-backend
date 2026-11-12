@@ -1,0 +1,105 @@
+package com.macc.sales;
+
+import com.macc.shared.CompanyRecords.Filter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.HandlerMapping;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1")
+class SalesController {
+    private final SalesService sales;
+
+    SalesController(SalesService sales) {
+        this.sales = sales;
+    }
+
+    @GetMapping({"/customers", "/catalog-items", "/sales"})
+    Object list(HttpServletRequest request, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size,
+                @RequestParam(required = false) String q, @RequestParam(required = false) String status,
+                @RequestParam(required = false) LocalDate startDate, @RequestParam(required = false) LocalDate endDate,
+                @RequestParam(required = false) String sort, @RequestParam(required = false) String kind) {
+        return sales.list(resource(request), new Filter(page, size, q, status, startDate, endDate, sort, null, null, null, kind));
+    }
+
+    @GetMapping({"/customers/{id}", "/catalog-items/{id}", "/sales/{id}"})
+    Object get(HttpServletRequest request, @PathVariable UUID id) {
+        return sales.get(resource(request), id);
+    }
+
+    @PostMapping("/customers")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object customer(@Valid @RequestBody Customer input) {
+        return sales.customer(null, input);
+    }
+
+    @PatchMapping("/customers/{id}")
+    Object patchCustomer(@PathVariable UUID id, @Valid @RequestBody Customer input) {
+        return sales.customer(id, input);
+    }
+
+    @PostMapping("/catalog-items")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object catalog(@Valid @RequestBody Catalog input) {
+        return sales.catalog(null, input);
+    }
+
+    @PatchMapping("/catalog-items/{id}")
+    Object patchCatalog(@PathVariable UUID id, @Valid @RequestBody Catalog input) {
+        return sales.catalog(id, input);
+    }
+
+    @PostMapping("/sales")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object create(@Valid @RequestBody Sale input) {
+        return sales.sale(null, input);
+    }
+
+    @PatchMapping("/sales/{id}")
+    Object patch(@PathVariable UUID id, @Valid @RequestBody Sale input) {
+        return sales.sale(id, input);
+    }
+
+    @PostMapping("/sales/{id}/{action:confirm|cancel}")
+    Object command(@PathVariable UUID id, @PathVariable String action, @Valid @RequestBody(required = false) Command input,
+                   @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return sales.command(id, action, input, key);
+    }
+
+    private String resource(HttpServletRequest request) {
+        String pattern = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        return pattern.substring("/api/v1/".length()).split("/", 2)[0];
+    }
+
+    record Customer(@NotBlank @Size(max = 160) String name, @Size(max = 16) String documentType,
+                    @Size(max = 32) String documentNumber,
+                    @Email @Size(max = 254) String email, @Size(max = 40) String phone, @Size(max = 500) String address,
+                    @Pattern(regexp = "ACTIVE|ARCHIVED") String status, UUID companyId) {
+    }
+
+    record Catalog(@NotBlank @Size(max = 160) String name, @NotBlank @Pattern(regexp = "PRODUCT|SERVICE") String kind,
+                   @Size(max = 60) String sku, @Size(max = 24) String unit, @NotBlank String basePrice,
+                   @Pattern(regexp = "BRL") String currency, @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
+                   UUID companyId) {
+    }
+
+    record Item(UUID catalogItemId, @Size(max = 240) String description, @NotBlank String quantity,
+                String unitPrice, String discountAmount) {
+    }
+
+    record Sale(@NotNull UUID customerId, @NotNull @Size(min = 1, max = 200) List<@NotNull @Valid Item> items,
+                @NotNull @Min(1) @Max(36) Integer installmentCount, @NotNull LocalDate firstDueDate,
+                @Min(1) @Max(365) Integer intervalDays, String taxTotal, @PositiveOrZero Integer version,
+                UUID companyId) {
+    }
+
+    record Command(@PositiveOrZero Integer version, @Size(max = 240) String reason) {
+    }
+}

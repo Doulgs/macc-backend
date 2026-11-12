@@ -1,0 +1,289 @@
+package com.macc.sales;
+
+import com.macc.shared.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
+@Service
+@Transactional
+class SalesService {
+    private static final String FEATURE = "SALES";
+    private static final String SALES = "sales";
+    private final Scope scope;
+    private final SqlStore store;
+    private final CompanyRecords records;
+    private final Idempotency idempotency;
+    private final Audit audit;
+    SalesService(Scope scope, SqlStore store, CompanyRecords records, Idempotency idempotency, Audit audit) {
+        this.scope = scope;
+        this.store = store;
+        this.records = records;
+        this.idempotency = idempotency;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    Object list(String resource, CompanyRecords.Filter filter) {
+        return switch (resource) {
+            case "customers" ->
+                    records.list(scope.company("customer.read", FEATURE), filter, "customers", "r.*", "name", null);
+            case "catalog-items" ->
+                    records.list(scope.company("catalog.read", FEATURE), filter, "catalog_items", "r.*", "name", null);
+            case SALES -> records.list(scope.company("sales.read", FEATURE), filter, SALES,
+                    "r.*, (select c.name from customers c where c.id=r.customer_id) as customer_name", "sale_number", "sale_date");
+            default -> throw ApiError.missing();
+        };
+    }
+
+    @Transactional(readOnly = true)
+    Object get(String resource, UUID id) {
+        return switch (resource) {
+            case "customers" -> customerDetail(scope.company("customer.read", FEATURE), id);
+            case "catalog-items" -> records.find("catalog_items", scope.company("catalog.read", FEATURE), id, false);
+            case SALES -> {
+                var context = scope.company("sales.read", FEATURE);
+                yield detail(context, records.find(SALES, context, id, false));
+            }
+            default -> throw ApiError.missing();
+        };
+    }
+
+    Map<String, Object> customer(UUID id, SalesController.Customer input) {
+        var context = scope.company("customer.write", FEATURE);
+        scope.validateCompany(context, input.companyId());
+        String document = normalizeDocument(input.documentNumber());
+        String type = input.documentType() == null && document != null
+                ? (document.length() == 11 ? "CPF" : "CNPJ") : input.documentType();
+        String email = input.email() == null || input.email().isBlank() ? null : input.email().strip().toLowerCase(Locale.ROOT);
+        Map<String, Object> row;
+        if (id == null) {
+            row = store.insert("customers", context, "name", input.name().strip(), "document_type", type,
+                    "document_number", document, "email", email, "phone", input.phone(), "address", input.address());
+        } else {
+            row = store.require("""
+                            update customers set name=?,document_type=?,document_number=?,email=?,phone=?,address=?,
+                                status=coalesce(?,status),updated_at=now()
+                            where tenant=? and company_id=? and id=? returning *
+                            """, input.name().strip(), type, document, email, input.phone(), input.address(), input.status(),
+                    context.tenant(), context.companyId(), id);
+        }
+        audit.record(context, id == null ? "CREATE" : "UPDATE", "CUSTOMER", (UUID) row.get("id"));
+        return row;
+    }
+
+    Map<String, Object> catalog(UUID id, SalesController.Catalog input) {
+        var context = scope.company("catalog.write", FEATURE);
+        scope.validateCompany(context, input.companyId());
+        BigDecimal price = Money.unit(input.basePrice());
+        String sku = input.sku() == null || input.sku().isBlank() ? null : input.sku().strip();
+        String unit = input.unit() == null || input.unit().isBlank() ? "UN" : input.unit().strip();
+        Map<String, Object> row;
+        if (id == null) {
+            row = store.insert("catalog_items", context, "name", input.name().strip(), "kind", input.kind(), "sku", sku,
+                    "unit", unit, "base_price", price);
+        } else {
+            row = store.require("""
+                    update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),updated_at=now()
+                    where tenant=? and company_id=? and id=? returning *
+                    """, input.name().strip(), input.kind(), sku, unit, price, input.status(), context.tenant(), context.companyId(), id);
+        }
+        audit.record(context, id == null ? "CREATE" : "UPDATE", "CATALOG_ITEM", (UUID) row.get("id"));
+        return row;
+    }
+
+    Map<String, Object> sale(UUID id, SalesController.Sale input) {
+        var context = scope.company("sales.write", FEATURE);
+        scope.validateCompany(context, input.companyId());
+        if (input.firstDueDate().getYear() < 1900 || input.firstDueDate().getYear() > 2200)
+            throw ApiError.bad("Vencimento inválido.");
+        if (id != null) {
+            var previous = records.find(SALES, context, id, true);
+            if (!"DRAFT".equals(previous.get("status")))
+                throw ApiError.conflict("Somente vendas em rascunho podem ser editadas.");
+            if (input.version() == null) throw ApiError.bad("Informe a versão da venda.");
+            checkVersion(previous, input.version());
+        }
+        records.active("customers", context, input.customerId());
+        List<Item> items = new ArrayList<>();
+        for (SalesController.Item inputItem : input.items()) items.add(item(context, inputItem));
+        BigDecimal subtotal = sum(items.stream().map(Item::gross).toList());
+        BigDecimal discounts = sum(items.stream().map(Item::discount).toList());
+        BigDecimal total = sum(items.stream().map(Item::total).toList());
+        BigDecimal taxes = input.taxTotal() == null ? BigDecimal.ZERO : Money.amount(input.taxTotal(), true);
+        if (total.compareTo(BigDecimal.valueOf(input.installmentCount(), 2)) < 0) {
+            throw ApiError.invalid("O total não é suficiente para gerar parcelas de pelo menos um centavo.");
+        }
+        if (subtotal.precision() - subtotal.scale() > 15) throw ApiError.invalid("Total acima do limite.");
+        int interval = input.intervalDays() == null ? 30 : input.intervalDays();
+        Map<String, Object> sale;
+        if (id == null) {
+            LocalDate date = LocalDate.now(records.timezone(context));
+            sale = store.insert(SALES, context, "customer_id", input.customerId(), "sale_number", nextNumber(context, date.getYear()),
+                    "sale_date", date, "subtotal", subtotal, "discount_total", discounts, "tax_total", taxes, "total", total,
+                    "installment_count", input.installmentCount(), "first_due_date", input.firstDueDate(), "interval_days", interval);
+            id = (UUID) sale.get("id");
+            audit.record(context, "CREATE", "SALE", id);
+        } else {
+            sale = store.require("""
+                            update sales set customer_id=?,subtotal=?,discount_total=?,tax_total=?,total=?,installment_count=?,
+                                first_due_date=?,interval_days=?,version=version+1,updated_at=now()
+                            where tenant=? and company_id=? and id=? and version=? returning *
+                            """, input.customerId(), subtotal, discounts, taxes, total, input.installmentCount(), input.firstDueDate(), interval,
+                    context.tenant(), context.companyId(), id, input.version());
+            store.update("delete from sale_items where tenant=? and company_id=? and sale_id=?", context.tenant(), context.companyId(), id);
+            audit.record(context, "UPDATE", "SALE", id);
+        }
+        for (Item item : items) {
+            store.insert("sale_items", context, "sale_id", id, "catalog_item_id", item.catalogItem(),
+                    "description_snapshot", item.description(), "unit_snapshot", item.unit(), "quantity", item.quantity(),
+                    "unit_price", item.price(), "discount_amount", item.discount(), "line_total", item.total());
+        }
+        return detail(context, sale);
+    }
+
+    Map<String, Object> command(UUID id, String action, SalesController.Command input, String key) {
+        var context = scope.company(action.equals("confirm") ? "sales.confirm" : "sales.cancel", FEATURE);
+        return idempotency.apply(context, "sale:" + id + ":" + action, key, input, () -> {
+            var sale = records.find(SALES, context, id, true);
+            checkVersion(sale, input == null ? null : input.version());
+            if (action.equals("confirm")) return confirm(context, sale, id);
+            return cancel(context, sale, id);
+        });
+    }
+
+    private Map<String, Object> confirm(Scope.Context context, Map<String, Object> sale, UUID id) {
+        if (!"DRAFT".equals(sale.get("status"))) throw ApiError.conflict("Somente rascunhos podem ser confirmados.");
+        int count = (Integer) sale.get("installmentCount");
+        int interval = (Integer) sale.get("intervalDays");
+        LocalDate first = (LocalDate) sale.get("firstDueDate");
+        BigDecimal total = SqlStore.decimal(sale, "total");
+        BigDecimal regular = total.divide(BigDecimal.valueOf(count), 2, RoundingMode.DOWN);
+        BigDecimal last = total.subtract(regular.multiply(BigDecimal.valueOf(count - 1L)));
+        for (int number = 1; number <= count; number++) {
+            BigDecimal amount = number == count ? last : regular;
+            LocalDate due = first.plusDays((number - 1L) * interval);
+            String description = "Venda " + sale.get("saleNumber") + " · parcela " + number + "/" + count;
+            var receivable = store.insert("receivables", context, "customer_id", sale.get("customerId"), "sale_id", id,
+                    "installment_number", number, "description", description, "original_amount", amount,
+                    "outstanding_amount", amount, "due_date", due);
+            store.insert("sale_installments", context, "sale_id", id, "sequence", number, "due_date", due,
+                    "amount", amount, "receivable_id", receivable.get("id"));
+        }
+        audit.record(context, "CONFIRM", "SALE", id);
+        return detail(context, store.require("""
+                update sales set status='CONFIRMED',confirmed_at=now(),version=version+1,updated_at=now()
+                where tenant=? and company_id=? and id=? returning *
+                """, context.tenant(), context.companyId(), id));
+    }
+
+    private Map<String, Object> cancel(Scope.Context context, Map<String, Object> sale, UUID id) {
+        if (!List.of("DRAFT", "CONFIRMED").contains(sale.get("status")))
+            throw ApiError.conflict("A venda já foi cancelada.");
+        var receivables = store.rows("""
+                select id,original_amount,outstanding_amount from receivables where tenant=? and company_id=? and sale_id=?
+                order by id for update
+                """, context.tenant(), context.companyId(), id);
+        if (receivables.stream().anyMatch(row -> SqlStore.decimal(row, "outstandingAmount").compareTo(SqlStore.decimal(row, "originalAmount")) != 0)) {
+            throw ApiError.conflict("Estorne todas as baixas das parcelas antes de cancelar a venda.");
+        }
+        store.update("""
+                update receivables set status='CANCELED',outstanding_amount=0,updated_at=now()
+                where tenant=? and company_id=? and sale_id=?
+                """, context.tenant(), context.companyId(), id);
+        audit.record(context, "CANCEL", "SALE", id);
+        return detail(context, store.require("""
+                update sales set status='CANCELED',version=version+1,updated_at=now()
+                where tenant=? and company_id=? and id=? returning *
+                """, context.tenant(), context.companyId(), id));
+    }
+
+    private Item item(Scope.Context context, SalesController.Item item) {
+        var catalog = item.catalogItemId() == null ? null : records.active("catalog_items", context, item.catalogItemId());
+        String description = item.description();
+        if (description == null || description.isBlank()) {
+            if (catalog == null) throw ApiError.bad("Informe a descrição do item.");
+            description = catalog.get("name").toString();
+        }
+        BigDecimal quantity = Money.quantity(item.quantity());
+        BigDecimal price = item.unitPrice() == null
+                ? (catalog == null ? null : SqlStore.decimal(catalog, "basePrice")) : Money.unit(item.unitPrice());
+        if (price == null) throw ApiError.bad("Informe o preço unitário.");
+        BigDecimal discount = item.discountAmount() == null ? BigDecimal.ZERO : Money.amount(item.discountAmount(), true);
+        BigDecimal gross = Money.round(quantity.multiply(price));
+        if (discount.compareTo(gross) > 0) throw ApiError.invalid("O desconto excede o valor do item.");
+        return new Item(item.catalogItemId(), description.strip(), catalog == null ? "UN" : catalog.get("unit").toString(),
+                quantity, price, discount, gross, gross.subtract(discount));
+    }
+
+    private Map<String, Object> customerDetail(Scope.Context context, UUID id) {
+        var customer = records.find("customers", context, id, false);
+        customer.put("sales", store.rows("""
+                select id,sale_number,sale_date,status,total,currency from sales
+                where tenant=? and company_id=? and customer_id=? order by sale_date desc,id desc limit 20
+                """, context.tenant(), context.companyId(), id));
+        if (scope.permissions(context).contains("financial.read") && scope.features(context).contains("FINANCIAL_CORE")) {
+            customer.put("receivables", store.rows("""
+                    select id,description,original_amount,outstanding_amount,due_date,status from receivables
+                    where tenant=? and company_id=? and customer_id=? order by due_date desc,id desc limit 20
+                    """, context.tenant(), context.companyId(), id));
+        }
+        return customer;
+    }
+
+    private Map<String, Object> detail(Scope.Context context, Map<String, Object> sale) {
+        Object id = sale.get("id");
+        sale.put("customerName", store.scalar("select name from customers where tenant=? and company_id=? and id=?",
+                String.class, context.tenant(), context.companyId(), sale.get("customerId")));
+        sale.put("items", store.rows("""
+                select *,description_snapshot as description from sale_items where tenant=? and company_id=? and sale_id=? order by id
+                """, context.tenant(), context.companyId(), id));
+        sale.put("installments", store.rows("""
+                select i.*,r.status,r.outstanding_amount from sale_installments i join receivables r on r.id=i.receivable_id
+                where i.tenant=? and i.company_id=? and i.sale_id=? order by i.sequence
+                """, context.tenant(), context.companyId(), id));
+        if (scope.permissions(context).contains("financial.read") && scope.features(context).contains("FINANCIAL_CORE")) {
+            sale.put("payments", store.rows("""
+                    select p.id,p.amount,p.paid_at,p.status,p.financial_account_id,p.receivable_id,r.installment_number
+                    from payments p join receivables r on r.id=p.receivable_id
+                    where p.tenant=? and p.company_id=? and r.sale_id=? order by p.paid_at desc,p.id limit 50
+                    """, context.tenant(), context.companyId(), id));
+        }
+        return sale;
+    }
+
+    private void checkVersion(Map<String, Object> sale, Integer version) {
+        if (version != null && !version.equals(sale.get("version"))) {
+            throw ApiError.conflict("A venda mudou. Atualize a página antes de continuar.");
+        }
+    }
+
+    private String nextNumber(Scope.Context context, int year) {
+        String prefix = year + "-";
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", context.companyId() + ":sale:" + year);
+        long sequence = store.scalar("""
+                select coalesce(max(split_part(sale_number,'-',2)::bigint),0)+1
+                from sales where tenant=? and company_id=? and sale_number like ?
+                """, Long.class, context.tenant(), context.companyId(), prefix + "%");
+        return prefix + String.format(Locale.ROOT, "%06d", sequence);
+    }
+
+    private String normalizeDocument(String document) {
+        if (document == null || document.isBlank()) return null;
+        String number = document.replaceAll("[. /-]", "");
+        if (!number.matches("[0-9]{11}|[0-9]{14}")) throw ApiError.bad("Informe um CPF ou CNPJ válido.");
+        return number;
+    }
+
+    private BigDecimal sum(List<BigDecimal> amounts) {
+        return amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private record Item(UUID catalogItem, String description, String unit, BigDecimal quantity, BigDecimal price,
+                        BigDecimal discount, BigDecimal gross, BigDecimal total) {
+    }
+}

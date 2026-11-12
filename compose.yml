@@ -1,0 +1,90 @@
+name: macc
+
+x-runtime: &runtime
+  container_name: macc-backend
+  init: true
+  stop_grace_period: 40s
+
+x-database: &database
+  POSTGRES_DB: macc
+  POSTGRES_USER: postgres
+  DB_URL: jdbc:postgresql://127.0.0.1:5432/macc
+  DB_USER: finance_app
+  FLYWAY_USER: postgres
+
+services:
+  debug:
+    <<: *runtime
+    profiles: [debug]
+    build:
+      context: .
+      target: debug
+    environment:
+      <<: *database
+      SPRING_PROFILES_ACTIVE: debug
+      POSTGRES_PASSWORD: ${DEBUG_POSTGRES_PASSWORD:-macc-debug-migrator}
+      DB_PASSWORD: ${DEBUG_DB_PASSWORD:-macc-debug-runtime}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U postgres -d macc && wget -q -O /dev/null http://127.0.0.1:8025/livez"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    ports:
+      - "127.0.0.1:${DEBUG_DB_PORT:-15434}:5432"
+      - "127.0.0.1:${DEBUG_SMTP_PORT:-11025}:1025"
+      - "127.0.0.1:${DEBUG_MAIL_PORT:-18026}:8025"
+    volumes:
+      - debug-data:/var/lib/postgresql
+
+  production:
+    <<: *runtime
+    profiles: [production]
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    environment:
+      <<: *database
+      SPRING_PROFILES_ACTIVE: production
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      FRONTEND_URL: ${PRODUCTION_FRONTEND_URL:-http://localhost:3000}
+      MACC_PUBLIC_HOSTS: ${MACC_PUBLIC_HOSTS:-localhost,127.0.0.1}
+      BACKEND_BFF_SECRET: ${BACKEND_BFF_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MACC_MAIL_KEY: ${MACC_MAIL_KEY:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
+      PLATFORM_ADMIN_TOTP_SECRET: ${PLATFORM_ADMIN_TOTP_SECRET:-}
+      PLATFORM_BOOTSTRAP_PASSWORD: ${PLATFORM_BOOTSTRAP_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${PRODUCTION_API_PORT:-18091}:8080"
+    volumes:
+      - production-data:/var/lib/postgresql
+    secrets:
+      - source: jwt_private
+        target: JWT_PRIVATE_KEY
+      - source: jwt_public
+        target: JWT_PUBLIC_KEY
+
+secrets:
+  jwt_private:
+    file: ${JWT_PRIVATE_KEY_FILE:-./.secrets/jwt-private.pem}
+  jwt_public:
+    file: ${JWT_PUBLIC_KEY_FILE:-./.secrets/jwt-public.pem}
+
+volumes:
+  debug-data:
+  production-data:
