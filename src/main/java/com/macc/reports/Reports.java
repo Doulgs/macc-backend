@@ -76,6 +76,8 @@ class Reports {
             case "cashflow" -> cashflow(q);
             case "categories" -> categories(q);
             case "alerts" -> alerts(q);
+            case "users" -> userMovements(q);
+            case "transaction-types" -> transactionTypes(q);
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Indicador não encontrado.");
         };
     }
@@ -196,6 +198,62 @@ class Reports {
                 left join posted p on p.day=cast(d.day as date)
                 left join payable o on o.day=cast(d.day as date)
                 left join receivable r on r.day=cast(d.day as date) order by d.day
+                """, q);
+    }
+
+    private List<Map<String, Object>> transactionTypes(Query q) {
+        return read("""
+                select t.type,count(*) as count
+                from financial_transactions t
+                where t.tenant=:tenant and t.company_id=:company
+                  and t.effective_date between :start and :end
+                  and (cast(:account as uuid) is null or t.financial_account_id=:account
+                    or exists (select 1 from financial_movements m
+                        where m.tenant=t.tenant and m.company_id=t.company_id and m.transaction_id=t.id
+                          and m.financial_account_id=:account))
+                group by t.type order by t.type
+                """, q);
+    }
+
+    private List<Map<String, Object>> userMovements(Query q) {
+        return read("""
+                with creators as (
+                    select distinct on (entity_type,entity_id) entity_type,entity_id,actor_user_id
+                    from audit_logs
+                    where tenant=:tenant and company_id=:company and action='CREATE'
+                      and entity_type in ('TRANSACTION','PAYMENT') and actor_user_id is not null
+                    order by entity_type,entity_id,created_at,id
+                ), posted as (
+                    select coalesce(tc.actor_user_id,pc.actor_user_id) as actor,
+                           m.amount_signed,coalesce(original.type,t.type) as kind
+                    from financial_movements m
+                    join financial_transactions t on t.id=m.transaction_id and t.tenant=m.tenant and t.company_id=m.company_id
+                    left join financial_transactions original on original.id=t.reversed_transaction_id
+                        and original.tenant=t.tenant and original.company_id=t.company_id
+                    left join payments p on p.transaction_id=coalesce(original.id,t.id)
+                        and p.tenant=m.tenant and p.company_id=m.company_id
+                    left join creators tc on tc.entity_type='TRANSACTION' and tc.entity_id=coalesce(original.id,t.id)
+                    left join creators pc on pc.entity_type='PAYMENT' and pc.entity_id=p.id
+                    where m.tenant=:tenant and m.company_id=:company
+                      and m.posted_at >= (cast(:start as timestamp) at time zone :timezone)
+                      and m.posted_at < ((cast(:end as date)+1)::timestamp at time zone :timezone)
+                      and (cast(:account as uuid) is null or m.financial_account_id=:account)
+                      and coalesce(original.type,t.type) in ('INCOME','EXPENSE')
+                ), totals as (
+                    select actor,coalesce(sum(amount_signed) filter(where kind='INCOME'),0) as income,
+                           -coalesce(sum(amount_signed) filter(where kind='EXPENSE'),0) as expense,
+                           count(*) as count
+                    from posted group by actor
+                ), actors as (
+                    select user_id as actor from users_companies where tenant=:tenant and company_id=:company
+                    union select actor from totals
+                )
+                select a.actor as "userId",coalesce(u.full_name,'Sem identificação') as name,
+                       coalesce(t.income,0) as income,coalesce(t.expense,0) as expense,coalesce(t.count,0) as count
+                from actors a
+                left join users u on u.id=a.actor and u.tenant=:tenant
+                left join totals t on t.actor is not distinct from a.actor
+                order by (a.actor is null),name,a.actor
                 """, q);
     }
 
