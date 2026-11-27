@@ -5,9 +5,9 @@ Usa Java 21, Spring Boot 4, Gradle, Flyway e PostgreSQL 18.
 
 O `compose.yml` oferece os perfis `debug` e `production`. Em debug, o
 IntelliJ executa a API localmente e o Docker roda PostgreSQL e Mailpit em
-um único container. Em produção, API e PostgreSQL rodam no container. Veja [Ambiente local e Debug](docs/ambiente-local.md).
+um único container. Em produção, API e PostgreSQL rodam no container. Veja [Ambiente local e Debug](docs/memory/ambiente-local.md).
 
-O contrato da API está em [OpenAPI](docs/api/openapi.yaml). Em debug, a interface
+O contrato da API está em [OpenAPI](docs/openapi.yaml). Em debug, a interface
 interativa fica em `/swagger-ui.html`. Use `./gradlew check bootJar` para
 validar e empacotar o backend fora do Docker.
 
@@ -32,7 +32,7 @@ para convites, confirmação e recuperação. A prontidão está em
 `/actuator/health/readiness`. O Flyway usa credencial separada de
 `finance_app`, a role de runtime sem `BYPASSRLS`.
 
-Veja também [Operação da plataforma](docs/operacao-da-plataforma.md) e
+Veja também [Operação da plataforma](docs/memory/platform-operation.md) e
 [Dados e segurança](docs/database/tenant-and-rls.md). Antes de receber
 dados de clientes, configure backups criptografados e verifique uma
 restauração em ambiente isolado.

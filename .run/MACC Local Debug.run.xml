@@ -1,11 +1,10 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="MACC Local Debug" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="com.macc.MaccApplication" />
-    <module name="macc-backend.main" />
-    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <envs>
       <env name="SPRING_PROFILES_ACTIVE" value="debug" />
     </envs>
+    <option name="MAIN_CLASS_NAME" value="com.macc.MaccApplication" />
+    <module name="macc-backend.main" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>
