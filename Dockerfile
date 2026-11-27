@@ -2,9 +2,17 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
-RUN ./gradlew --no-daemon dependencies
+RUN for attempt in 1 2 3; do \
+      ./gradlew --no-daemon dependencies && break; \
+      if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+      sleep "$((attempt * 10))"; \
+    done
 COPY src src
-RUN ./gradlew --no-daemon bootJar
+RUN for attempt in 1 2 3; do \
+      ./gradlew --no-daemon bootJar && break; \
+      if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+      sleep "$((attempt * 10))"; \
+    done
 
 FROM eclipse-temurin:21-jre-alpine AS java
 FROM axllent/mailpit:v1.27 AS mailpit
