@@ -1,0 +1,136 @@
+package com.andromeda.almach.identity;
+
+import com.andromeda.almach.shared.TrustedBrand;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static com.andromeda.almach.identity.IdentityRequests.*;
+
+@RestController
+@RequestMapping("/api/v1")
+class IdentityController {
+    private final AuthService auth;
+    private final CompanyService companies;
+    private final TeamService team;
+    private final AuthRateLimit limits;
+    private final TrustedBrand brand;
+
+    IdentityController(AuthService auth, CompanyService companies, TeamService team, AuthRateLimit limits, TrustedBrand brand) {
+        this.auth = auth;
+        this.companies = companies;
+        this.team = team;
+        this.limits = limits;
+        this.brand = brand;
+    }
+
+    @GetMapping("/public/branding")
+    Map<String, Object> branding(HttpServletRequest request) {
+        var result = brand.resolve(request);
+        result.remove("id");
+        result.put("loginOptions", Map.of("workspaceSlugRequired", true));
+        return result;
+    }
+
+    @PostMapping("/auth/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    AuthService.Session register(@Valid @RequestBody Register body, HttpServletRequest request,
+                                 @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        limits.take(request, "register", AuthService.normalizedEmail(body.email()), 3);
+        return auth.register(body, request, key);
+    }
+
+    @PostMapping("/auth/login")
+    AuthService.Session login(@Valid @RequestBody Login body, HttpServletRequest request) {
+        limits.take(request, "login", AuthService.normalizedEmail(body.email()), 8);
+        return auth.login(body, request);
+    }
+
+    @PostMapping("/auth/refresh")
+    AuthService.Session refresh(@Valid @RequestBody Refresh body, HttpServletRequest request) {
+        limits.take(request, "refresh", body.refreshToken(), 10);
+        return auth.refresh(body, request);
+    }
+
+    @PostMapping("/auth/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(@Valid @RequestBody(required = false) Logout body) {
+        auth.logout(body);
+    }
+
+    @GetMapping("/auth/me")
+    Map<String, Object> me() {
+        return auth.me();
+    }
+
+    @PostMapping("/auth/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void forgot(@Valid @RequestBody EmailAction body, HttpServletRequest request) {
+        limits.take(request, "forgot", AuthService.normalizedEmail(body.email()), 3);
+        auth.requestEmail(body, request, true);
+    }
+
+    @PostMapping("/auth/resend-verification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resend(@Valid @RequestBody EmailAction body, HttpServletRequest request) {
+        limits.take(request, "resend", AuthService.normalizedEmail(body.email()), 3);
+        auth.requestEmail(body, request, false);
+    }
+
+    @PostMapping("/auth/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reset(@Valid @RequestBody Reset body, HttpServletRequest request) {
+        limits.take(request, "reset", body.token(), 5);
+        auth.reset(body, request);
+    }
+
+    @PostMapping("/auth/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void verify(@Valid @RequestBody Verify body, HttpServletRequest request) {
+        limits.take(request, "verify", body.token(), 5);
+        auth.verify(body, request);
+    }
+
+    @GetMapping("/companies")
+    Object companies(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return companies.list(page, size);
+    }
+
+    @PostMapping("/companies")
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, Object> createCompany(@Valid @RequestBody CompanyInput input) {
+        return companies.create(input);
+    }
+
+    @PatchMapping("/companies/{id}")
+    Map<String, Object> patchCompany(@PathVariable UUID id, @Valid @RequestBody CompanyPatch input) {
+        return companies.update(id, input);
+    }
+
+    @GetMapping({"/users", "/memberships"})
+    Object memberships(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return team.list(page, size);
+    }
+
+    @PatchMapping("/memberships/{id}")
+    Map<String, Object> patchMembership(@PathVariable UUID id, @Valid @RequestBody MembershipPatch input) {
+        return team.update(id, input);
+    }
+
+    @PostMapping({"/invitations", "/users"})
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, Object> invite(@Valid @RequestBody Invite input, HttpServletRequest request) {
+        limits.take(request, "invite", AuthService.normalizedEmail(input.email()), 5);
+        return team.invite(input, request);
+    }
+
+    @PostMapping("/invitations/accept")
+    AuthService.Session accept(@Valid @RequestBody Accept input, HttpServletRequest request) {
+        limits.take(request, "accept", input.token(), 8);
+        return team.accept(input, request);
+    }
+}

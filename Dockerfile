@@ -17,11 +17,11 @@ RUN for attempt in 1 2 3; do \
 FROM eclipse-temurin:21-jre-alpine AS java
 FROM axllent/mailpit:v1.27 AS mailpit
 FROM postgres:18-alpine AS services
-RUN addgroup -S macc && adduser -S -D -H -G macc macc
+RUN addgroup -S almach && adduser -S -D -H -G almach almach
 COPY docker/init-runtime.sh /docker-entrypoint-initdb.d/20-runtime.sh
-COPY --chmod=755 docker/start.sh /usr/local/bin/macc-start
+COPY --chmod=755 docker/start.sh /usr/local/bin/almach-start
 STOPSIGNAL SIGTERM
-ENTRYPOINT ["/usr/local/bin/macc-start"]
+ENTRYPOINT ["/usr/local/bin/almach-start"]
 
 FROM services AS debug
 COPY --from=mailpit /mailpit /usr/local/bin/mailpit
@@ -33,5 +33,5 @@ ENV JAVA_HOME=/opt/java/openjdk
 ENV PATH="/opt/java/openjdk/bin:${PATH}"
 WORKDIR /app
 COPY --from=java /opt/java/openjdk /opt/java/openjdk
-COPY --from=build /app/build/libs/macc-backend-0.1.0.jar /app/app.jar
+COPY --from=build /app/build/libs/almach-0.1.0.jar /app/app.jar
 EXPOSE 8080

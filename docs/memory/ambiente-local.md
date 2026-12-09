@@ -1,52 +1,64 @@
-# Ambiente local do MACC
+# Ambiente local do HourTech
 
-Na pasta `macc-backend`, execute:
+Na pasta `Almach`, prepare os volumes locais e suba o perfil de debug:
 
 ```sh
-docker compose --profile debug up -d --build --wait debug
+docker volume create andromeda_postgres-data
+docker volume create andromeda_redis-data
+docker volume create andromeda_mailpit-data
+docker compose --profile debug up -d --wait
 ```
 
-O container `macc-backend` roda PostgreSQL e Mailpit. O Spring Boot roda
-localmente pelo IntelliJ. A API usa `http://127.0.0.1:18090/api/v1`, o
-PostgreSQL usa `127.0.0.1:15434`, o SMTP usa `127.0.0.1:11025` e o
-painel do Mailpit fica em `http://127.0.0.1:18026`.
+O Docker Desktop agrupa `postgres`, `nginx`, `redis`, `centrifugo` e
+`mailpit` no projeto `andromeda`. O Spring Boot roda pelo IntelliJ em
+`http://127.0.0.1:18090/api/v1`. O banco continua acessível em
+`127.0.0.1:15434`, o SMTP em `127.0.0.1:11025` e o Mailpit em
+`http://127.0.0.1:18026`. O Nginx encaminha o WebSocket do Centrifugo
+em `ws://127.0.0.1:18080/connection/websocket`.
+
+O PostgreSQL usa o volume `andromeda_postgres-data`. Os três volumes são
+externos ao Compose e ficam no Docker Desktop local. `docker compose
+--profile debug down` remove os containers e preserva os volumes. O próximo
+`up` monta os mesmos dados novamente.
 
 Para rodar o frontend local, configure `BACKEND_INTERNAL_URL=http://127.0.0.1:18090/api/v1`
-no `.env.local` de `macc-frontend` e use o mesmo `BACKEND_BFF_SECRET` do
-backend. Inicie o Next.js com `pnpm dev` e abra `http://localhost:3000/cadastro`.
+no `.env.local` de `Mirach` e defina `BACKEND_BFF_SECRET` com o mesmo
+valor de `DEBUG_BACKEND_BFF_SECRET` no `.env` do Almach. Inicie o Next.js com `pnpm dev` e abra `http://localhost:3000/cadastro`.
 A primeira empresa é criada com a conta. Em **Configurações → Empresas**,
 use **Novo workspace**. Selecione a empresa, abra **Equipe** e crie o convite.
 
 ## Debug no IntelliJ IDEA
 
-Abra `macc-backend` como projeto Gradle. Com o container saudável, selecione
-**MACC Local Debug** e clique em **Debug**. Se já tem uma configuração Spring
-Boot **MACC**, ela funciona com **Active profiles** em `debug` e o diretório
-de trabalho na pasta `macc-backend`. O perfil lê as portas e as credenciais
-do `../../.env` nessa pasta.
+Abra `Almach` como projeto Gradle. Com os serviços saudáveis, selecione
+**Almach Local Debug** e clique em **Debug**. Se já tem uma configuração Spring
+Boot **Almach**, ela funciona com **Active profiles** em `debug` e o diretório
+de trabalho na pasta `Almach`. O perfil lê as portas e as credenciais
+do `.env` nessa pasta.
 
 Para disparar um breakpoint em `IdentityController.branding`, chame
 `GET http://127.0.0.1:18090/api/v1/public/branding`.
 
 ## Troca para produção
 
-Pare a sessão local do IntelliJ ao trocar para produção. Use um perfil por vez. Os perfis usam o mesmo nome de container e volumes
-distintos. Remova o container de debug e suba o perfil de produção:
+Pare a sessão local do IntelliJ e use um perfil por vez:
 
 ```sh
-docker compose --profile debug rm -sf debug
+docker compose --profile debug down
+docker volume create andromeda_production-postgres-data
 docker compose --profile production up -d --build --wait production
 ```
 
-O volume de debug permanece disponível para a próxima execução. A porta
-padrão da API de produção é `18091`. Configure a origem pública e o SMTP
-real antes de publicar. Para voltar ao debug, remova o container do
-serviço `production` com `docker compose --profile production rm -sf production`
-e suba `debug` novamente.
+Em uma instalação de produção existente, configure `PRODUCTION_POSTGRES_VOLUME`
+e `POSTGRES_DB` com os nomes do volume e do banco atuais antes de subir.
+
+A porta padrão da API de produção é `18091`. Configure a origem pública
+e o SMTP real antes de publicar. Para voltar ao debug, remova o container
+de produção com `docker compose --profile production rm -sf production`
+e suba o perfil de debug novamente.
 
 ## Dados fictícios para demonstração
 
-Com o container de **debug** em execução e a conta `syntaxsoul` já cadastrada:
+Com o PostgreSQL de **debug** em execução e a conta `syntaxsoul` já cadastrada:
 
 ```sh
 python3 scripts/seed-local-demo.py
@@ -54,8 +66,8 @@ python3 scripts/seed-local-demo.py
 
 O script preserva os registros existentes, salva um backup completo em
 `.backups/before-demo-*.dump` e executa a carga em uma única transação.
-Ele recusa containers que não sejam do serviço `debug` e recusa uma segunda
-carga identificada pelo marcador `MACC-DEMO-2026-11`.
+Ele exige o serviço `postgres` do projeto `andromeda` e recusa uma segunda
+carga identificada pelo marcador `ALMACH-DEMO-2026-11`.
 
 A carga inclui contas e categorias, lançamentos dos últimos seis meses,
 transferências e estorno, clientes, catálogo, vendas com parcelas, contas a

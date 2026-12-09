@@ -4,7 +4,7 @@
 
 Contrato normativo para um monólito modular Java/Spring Boot, com um deploy principal e PostgreSQL. Organize primeiro por domínio de negócio e, internamente, por responsabilidade. Não transforme uma divisão de packages em microsserviços nem imponha Clean/Hexagonal Architecture completa a um CRUD simples.
 
-Este contrato parte de uma captura parcial do backend MACC e das dependências declaradas. Nomes e estruturas a seguir são alvos propostos; confirme o package raiz real, arquivos, schema e contratos antes de mover código. A presença de uma classe na captura não comprova seu comportamento.
+Este contrato parte de uma captura parcial do backend HourTech e das dependências declaradas. Nomes e estruturas a seguir são alvos propostos; confirme o package raiz real, arquivos, schema e contratos antes de mover código. A presença de uma classe na captura não comprova seu comportamento.
 
 ## 2. Stack e compatibilidade
 
@@ -16,7 +16,7 @@ Este contrato parte de uma captura parcial do backend MACC e das dependências d
 
 ## 3. Estrutura alvo
 
-`<base-package>` representa o package real da aplicação (não criar literalmente). Mantenha `MaccApplication` no package raiz para component scanning. Packages de domínio diretamente abaixo dele; não introduza uma camada `modules` apenas por simetria com o frontend.
+`<base-package>` representa o package real da aplicação (não criar literalmente). Mantenha `AlmachApplication` no package raiz para component scanning. Packages de domínio diretamente abaixo dele; não introduza uma camada `modules` apenas por simetria com o frontend.
 
 ```text
 backend/
@@ -25,7 +25,7 @@ backend/
 ├── src/
 │   ├── main/
 │   │   ├── java/<base-package>/
-│   │   │   ├── MaccApplication.java
+│   │   │   ├── AlmachApplication.java
 │   │   │   ├── finance/
 │   │   │   ├── identity/
 │   │   │   ├── sales/

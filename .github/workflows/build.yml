@@ -13,7 +13,7 @@ jobs:
         with:
           context: .
           target: production
-          tags: macc-backend:ci
+          tags: almach:ci
           load: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend

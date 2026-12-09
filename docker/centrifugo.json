@@ -1,0 +1,14 @@
+{
+  "client": {
+    "allowed_origins": ["http://localhost:3000", "http://127.0.0.1:3000"]
+  },
+  "engine": {
+    "type": "redis",
+    "redis": {
+      "address": "redis://redis:6379"
+    }
+  },
+  "health": {
+    "enabled": true
+  }
+}

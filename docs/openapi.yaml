@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: MACC Gestão API
+  title: HourTech API
   description: Valores monetários decimais são serializados como strings. IDs de domínio
     são UUID v7.
   version: 1.0.0
@@ -14,7 +14,7 @@ paths:
       - platform-controller
       operationId: changeFeature
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -952,7 +952,7 @@ paths:
       - platform-controller
       operationId: brands
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -972,7 +972,7 @@ paths:
       - platform-controller
       operationId: createBrand
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -999,7 +999,7 @@ paths:
       - platform-controller
       operationId: domains
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -1025,7 +1025,7 @@ paths:
       - platform-controller
       operationId: addDomain
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -1058,7 +1058,7 @@ paths:
       - platform-controller
       operationId: verifyDomain
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -2481,7 +2481,7 @@ paths:
       - platform-controller
       operationId: changeBrand
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -2514,7 +2514,7 @@ paths:
       - platform-controller
       operationId: changeAccount
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -3079,7 +3079,7 @@ paths:
       - platform-controller
       operationId: accounts
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -3100,7 +3100,7 @@ paths:
       - platform-controller
       operationId: features
       parameters:
-      - name: X-MACC-Platform-Grant
+      - name: X-Almach-Platform-Grant
         in: header
         required: false
         schema:
@@ -4168,5 +4168,5 @@ components:
       bearerFormat: JWT
     platformGrant:
       type: apiKey
-      name: X-MACC-Platform-Grant
+      name: X-Almach-Platform-Grant
       in: header

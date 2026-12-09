@@ -54,7 +54,7 @@ done
 
 children=("$postgres_pid")
 if [[ "$profile" == debug ]]; then
-    gosu macc mailpit --listen 0.0.0.0:8025 --smtp 0.0.0.0:1025 &
+    gosu almach mailpit --listen 0.0.0.0:8025 --smtp 0.0.0.0:1025 &
     mail_pid=$!
     children+=("$mail_pid")
 else
@@ -62,13 +62,13 @@ else
     if [[ -z "${JWT_PRIVATE_KEY:-}" ]]; then JWT_PRIVATE_KEY=$(< /run/secrets/JWT_PRIVATE_KEY); fi
     if [[ -z "${JWT_PUBLIC_KEY:-}" ]]; then JWT_PUBLIC_KEY=$(< /run/secrets/JWT_PUBLIC_KEY); fi
     export JWT_PRIVATE_KEY JWT_PUBLIC_KEY
-    gosu macc java -jar /app/app.jar &
+    gosu almach java -jar /app/app.jar &
     app_pid=$!
     children+=("$app_pid")
 fi
 
 if wait -n "${children[@]}"; then
-    echo "Um processo do container MACC encerrou." >&2
+    echo "Um processo do container Almach encerrou." >&2
     exit 1
 else
     exit "$?"

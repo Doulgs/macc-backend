@@ -142,7 +142,7 @@ conta tem várias empresas. Uma pessoa tem um registro de usuário por conta,
 um vínculo em `accounts_users` e vínculos específicos em `users_companies`.
 Ser administrador em uma empresa não concede acesso a empresas irmãs.
 
-O runtime `finance_app` não é dono das tabelas e não possui `BYPASSRLS`.
+O runtime `hourtech-app` não é dono das tabelas e não possui `BYPASSRLS`.
 Consultas operacionais dependem de `app.tenant_id`, `app.tenant_owner_id` e
 `app.company_id`, configurados com escopo local à transação. Vínculos e
 objetos de negócio usam FKs compostas para impedir referências cruzadas.

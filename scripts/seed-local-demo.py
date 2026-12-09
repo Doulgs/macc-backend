@@ -14,8 +14,8 @@ import uuid
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTAINER = 'macc-backend'
-MARKER = 'MACC-DEMO-2026-11'
+CONTAINER = 'postgres'
+MARKER = 'ALMACH-DEMO-2026-11'
 
 
 def run(*args, **kwargs):
@@ -23,15 +23,17 @@ def run(*args, **kwargs):
 
 
 def query(sql):
-    return run('docker', 'exec', CONTAINER, 'psql', '-X', '-U', 'postgres', '-d', 'macc',
+    return run('docker', 'exec', CONTAINER, 'psql', '-X', '-U', 'postgres', '-d', database,
                '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql, capture_output=True, text=True).stdout.strip()
 
 
 service = run('docker', 'inspect', CONTAINER, '--format',
-              '{{index .Config.Labels "com.docker.compose.service"}}',
+              '{{index .Config.Labels "com.docker.compose.project"}}/{{index .Config.Labels "com.docker.compose.service"}}',
               capture_output=True, text=True).stdout.strip()
-if service != 'debug':
+if service != 'andromeda/postgres':
     raise SystemExit('Refusing: container is not the local debug service.')
+database = run('docker', 'exec', CONTAINER, 'printenv', 'POSTGRES_DB',
+               capture_output=True, text=True).stdout.strip()
 tenant = query("select id from accounts where slug='syntaxsoul' and plan_code<>'PLATFORM'")
 if not tenant or '\n' in tenant:
     raise SystemExit('Expected exactly one local SyntaxSoul workspace.')
@@ -40,20 +42,20 @@ company = query(f"select id from companies where tenant='{tenant}' and is_primar
 actor = query(f"select user_id from accounts_users where tenant='{tenant}' and is_owner limit 1")
 if not company or not actor:
     raise SystemExit('Expected an existing primary company and owner membership.')
-if query(f"select count(*) from audit_logs where correlation_id='{MARKER}'") != '0':
+if query(f"select count(*) from idempotency_keys where endpoint='DEMO_SEED' and tenant='{tenant}'") != '0':
     raise SystemExit('Demo dataset already exists; no data changed.')
 
 backup = ROOT / '.backups' / ('before-demo-' + dt.datetime.now().strftime('%Y%m%d-%H%M%S') + '.dump')
 backup.parent.mkdir(mode=0o700, exist_ok=True)
 with backup.open('xb') as output:
     backup.chmod(0o600)
-    run('docker', 'exec', CONTAINER, 'pg_dump', '-U', 'postgres', '-d', 'macc', '-Fc', stdout=output)
+    run('docker', 'exec', CONTAINER, 'pg_dump', '-U', 'postgres', '-d', database, '-Fc', stdout=output)
 
 today = dt.datetime.now(ZoneInfo('America/Sao_Paulo')).date()
 month = today.replace(day=1)
 sql = ['BEGIN;', "SET LOCAL timezone='America/Sao_Paulo';",
-       "SELECT pg_advisory_xact_lock(hashtext('MACC-local-demo'));",
-       f"DO $$ BEGIN IF EXISTS(SELECT 1 FROM audit_logs WHERE correlation_id='{MARKER}') THEN RAISE EXCEPTION 'Demo already loaded'; END IF; END $$;"]
+       "SELECT pg_advisory_xact_lock(hashtext('ALMACH-local-demo'));",
+       f"DO $$ BEGIN IF EXISTS(SELECT 1 FROM idempotency_keys WHERE endpoint='DEMO_SEED' AND tenant='{tenant}') THEN RAISE EXCEPTION 'Demo already loaded'; END IF; END $$;"]
 counts = {}
 
 
@@ -268,7 +270,7 @@ branch_account=insert('financial_accounts','branch-account',name='Caixa da filia
 transaction('Filial/serviço','INCOME',2800,today,account=branch_account)
 
 sql.extend(["SET CONSTRAINTS ALL IMMEDIATE;", 'COMMIT;'])
-result=run('docker','exec','-i',CONTAINER,'psql','-X','-U','postgres','-d','macc','-v','ON_ERROR_STOP=1',
+result=run('docker','exec','-i',CONTAINER,'psql','-X','-U','postgres','-d',database,'-v','ON_ERROR_STOP=1',
            input='\n'.join(sql),text=True,stdout=subprocess.DEVNULL)
 print('Backup:',backup)
 print('Inserted rows:',json.dumps(counts,ensure_ascii=False,sort_keys=True))

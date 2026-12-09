@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Almach Local Debug" type="Application" factoryName="Application">
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="debug" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="com.andromeda.almach.AlmachApplication" />
+    <module name="almach.main" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

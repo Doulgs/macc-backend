@@ -746,7 +746,7 @@ ALTER TABLE financial_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE financial_transactions FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY financial_tx_tenant_policy ON financial_transactions
-  FOR ALL TO finance_app
+  FOR ALL TO "hourtech-app"
   USING (
     tenant = NULLIF(current_setting('app.tenant_id', true), '')::uuid
     AND tenant_owner = NULLIF(current_setting('app.tenant_owner_id', true), '')::uuid
@@ -759,7 +759,7 @@ CREATE POLICY financial_tx_tenant_policy ON financial_transactions
 
 **Obrigatório para execução segura:**
 
-- Usuário DB `finance_app` **não** é dono de tabelas, não é superuser e não possui `BYPASSRLS`.
+- Usuário DB `hourtech-app` **não** é dono de tabelas, não é superuser e não possui `BYPASSRLS`.
 - Vincular contexto a **cada transação de banco** antes de executar consultas: `SELECT set_config('app.tenant_id', ?, true)` e `SELECT set_config('app.tenant_owner_id', ?, true)` no mesmo connection/transaction scope. `true` limita à transação. Sem contexto: política nega.
 - Garantir `SET LOCAL`/`set_config` antes de **qualquer SELECT**, inclusive de autenticação dependente de tenant. Consultas de identidade pública usam fluxo seguro, separado, explicitamente autorizado.
 - Cuidado com pool HikariCP: não usar `SET` persistente na sessão; não liberar conexão antes do commit.
@@ -1206,7 +1206,7 @@ No MVP, worker pode rodar como job no mesmo monólito, sem Kafka/filas externas.
 - Backup PostgreSQL periódico com PITR/WAL se serviço gerenciado permitir.
 - Testar restauração em staging com dados anonimizados.
 - Monitorar crescimento de tabelas de eventos, índices, retenção e bloat.
-- Separar database roles `migrator`, `finance_app`, `provisioner`, `reporting` conforme privilégios.
+- Separar database roles `migrator`, `hourtech-app`, `provisioner`, `reporting` conforme privilégios.
 
 ---
 
