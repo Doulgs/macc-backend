@@ -23,7 +23,7 @@ class FinanceService {
 
     private static final String ENTRY_VIEW = """
             r.*, (select a.name from financial_accounts a where a.id=r.financial_account_id) as financial_account_name,
-                 (select c.name from financial_categories c where c.id=r.category_id) as category_name
+                 (select c.name from categories c where c.id=r.category_id) as category_name
             """;
 
     private final Scope scope;
@@ -51,7 +51,8 @@ class FinanceService {
         var context = scope.workspace("financial.read", FEATURE);
         return switch (resource) {
             case "financial-accounts" -> records.list(context, filter, ACCOUNTS, BALANCE, "name", "opening_date");
-            case "financial-categories", "categories" -> records.list(context, filter, CATEGORIES, "r.*", "name", null);
+            case "financial-categories" -> records.list(context, filter, "financial_categories", "r.*", "name", null);
+            case "categories" -> records.list(context, filter, CATEGORIES, "r.*", "name", null);
             case "transactions" -> records.list(context, filter, ENTRIES, ENTRY_VIEW, "description", "effective_date");
             case "transfers" -> records.list(context, filter, "transfers",
                     "r.*, (select t.description from financial_transactions t where t.id=r.transaction_id) as description",
@@ -99,7 +100,8 @@ class FinanceService {
         ledger.checkDate(context, date);
         BigDecimal amount = input.initialBalance() == null ? BigDecimal.ZERO : Money.signed(input.initialBalance());
         var account = store.insert(ACCOUNTS, context, "name", input.name().strip(), "type", input.type(),
-                "institution", input.institution(), "initial_balance", amount, "opening_date", date);
+                "institution", input.institution(), "initial_balance", amount, "opening_date", date,
+                "icon", blankToNull(input.icon()), "color", blankToNull(input.color()));
         UUID id = (UUID) account.get("id");
         if (amount.signum() != 0) {
             var entry = ledger.entry(context, "ADJUSTMENT", "Saldo inicial", amount, date, "CONFIRMED", id,
@@ -115,9 +117,12 @@ class FinanceService {
         records.find(ACCOUNTS, context, id, true);
         requireNonBlank(input.name(), "Nome obrigatório.");
         store.update("""
-                update financial_accounts set name=coalesce(?,name),type=coalesce(?,type),institution=coalesce(?,institution),status=coalesce(?,status),updated_at=now()
+                update financial_accounts set name=coalesce(?,name),type=coalesce(?,type),institution=coalesce(?,institution),status=coalesce(?,status),
+                    icon=case when cast(? as text) is null then icon else nullif(?, '') end,
+                    color=case when cast(? as text) is null then color else nullif(?, '') end,updated_at=now()
                 where tenant=? and workspace_id=? and id=?
-                """, input.name(), input.type(), input.institution(), input.status(), context.tenant(), context.workspaceId(), id);
+                """, input.name(), input.type(), input.institution(), input.status(),
+                input.icon(), input.icon(), input.color(), input.color(), context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "FINANCIAL_ACCOUNT", id);
         return accountView(context, id);
     }
@@ -127,7 +132,7 @@ class FinanceService {
         scope.validateWorkspace(context, input.workspaceId());
         ledger.checkCategory(context, input.parentId(), input.kind());
         var category = store.insert(CATEGORIES, context, "name", input.name().strip(), "kind", input.kind(),
-                "parent_id", input.parentId());
+                "parent_id", input.parentId(), "description", input.description(), "icon", input.icon(), "color", input.color());
         audit.record(context, "CREATE", "FINANCIAL_CATEGORY", (UUID) category.get("id"));
         return category;
     }
@@ -143,17 +148,20 @@ class FinanceService {
         ledger.checkCategory(context, input.parentId(), kind);
         if (input.parentId() != null && store.row("""
                 with recursive ancestors(id,parent_id) as (
-                    select id,parent_id from financial_categories where tenant=? and workspace_id=? and id=?
-                    union select c.id,c.parent_id from financial_categories c join ancestors a on c.id=a.parent_id
+                    select id,parent_id from categories where tenant=? and workspace_id=? and id=?
+                    union select c.id,c.parent_id from categories c join ancestors a on c.id=a.parent_id
                 ) select id from ancestors where id=?
                 """, context.tenant(), context.workspaceId(), input.parentId(), id) != null) {
             throw ApiError.invalid("A categoria pai criaria um ciclo.");
         }
         var result = store.require("""
-                update financial_categories set name=coalesce(?,name),parent_id=coalesce(?,parent_id),
-                    status=coalesce(?,status),updated_at=now()
+                update categories set name=coalesce(?,name),parent_id=coalesce(?,parent_id),
+                    status=coalesce(?,status), description=coalesce(?,description),
+                    icon=case when cast(? as text) is null then icon else nullif(?, '') end,
+                    color=case when cast(? as text) is null then color else nullif(?, '') end, updated_at=now()
                 where tenant=? and workspace_id=? and id=? returning *
-                """, input.name(), input.parentId(), input.status(), context.tenant(), context.workspaceId(), id);
+                """, input.name(), input.parentId(), input.status(), input.description(),
+                input.icon(), input.icon(), input.color(), input.color(), context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "FINANCIAL_CATEGORY", id);
         return result;
     }
@@ -277,4 +285,8 @@ class FinanceService {
             throw ApiError.conflict("Somente lançamentos pendentes podem mudar de estado.");
         }
     }
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
 }

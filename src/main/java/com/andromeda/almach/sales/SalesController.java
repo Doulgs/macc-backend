@@ -87,7 +87,8 @@ class SalesController {
     record Catalog(@NotBlank @Size(max = 160) String name, @NotBlank @Pattern(regexp = "PRODUCT|SERVICE") String kind,
                    @Size(max = 60) String sku, @Size(max = 24) String unit, @NotBlank String basePrice,
                    @Pattern(regexp = "BRL") String currency, @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
-                   UUID workspaceId) {
+                   UUID workspaceId, @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*|^$") String icon,
+                   @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color) {
     }
 
     record Item(UUID catalogItemId, @Size(max = 240) String description, @NotBlank String quantity,

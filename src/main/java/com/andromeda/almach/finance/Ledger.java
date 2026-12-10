@@ -12,7 +12,7 @@ import java.util.UUID;
 @Component
 class Ledger {
     static final String ACCOUNTS = "financial_accounts";
-    static final String CATEGORIES = "financial_categories";
+    static final String CATEGORIES = "categories";
     static final String ENTRIES = "financial_transactions";
 
     private final SqlStore store;

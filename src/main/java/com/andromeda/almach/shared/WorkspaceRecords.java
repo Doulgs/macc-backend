@@ -56,7 +56,7 @@ public class WorkspaceRecords {
             where.append(" and r.type=?");
             args.add(filter.type());
         }
-        if (filter.kind() != null && List.of("financial_categories", "catalog_items").contains(table)) {
+        if (filter.kind() != null && List.of("categories", "financial_categories", "catalog_items").contains(table)) {
             where.append(" and r.kind=?");
             args.add(filter.kind());
         }

@@ -263,7 +263,7 @@ class Reports {
                 select m.category_id as "categoryId", coalesce(c.name,'Sem categoria') as name,
                        coalesce(sum(m.amount_signed) filter(where m.kind='INCOME'),0) as income,
                        -coalesce(sum(m.amount_signed) filter(where m.kind='EXPENSE'),0) as expense
-                from movement m left join financial_categories c on c.id=m.category_id and c.tenant=:tenant and c.workspace_id=:workspace
+                from movement m left join categories c on c.id=m.category_id and c.tenant=:tenant and c.workspace_id=:workspace
                 where m.kind in ('INCOME','EXPENSE') and m.effective_date>=:start
                 group by m.category_id,c.name order by name,m.category_id
                 """, q);

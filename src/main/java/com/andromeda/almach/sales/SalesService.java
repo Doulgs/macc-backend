@@ -85,12 +85,17 @@ class SalesService {
         Map<String, Object> row;
         if (id == null) {
             row = store.insert("catalog_items", context, "name", input.name().strip(), "kind", input.kind(), "sku", sku,
-                    "unit", unit, "base_price", price);
+                    "unit", unit, "base_price", price,
+                    "icon", "".equals(input.icon()) ? null : input.icon(),
+                    "color", "".equals(input.color()) ? null : input.color());
         } else {
             row = store.require("""
-                    update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),updated_at=now()
+                    update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),
+                        icon=case when cast(? as text) is null then icon else nullif(?, '') end,
+                        color=case when cast(? as text) is null then color else nullif(?, '') end, updated_at=now()
                     where tenant=? and workspace_id=? and id=? returning *
-                    """, input.name().strip(), input.kind(), sku, unit, price, input.status(), context.tenant(), context.workspaceId(), id);
+                    """, input.name().strip(), input.kind(), sku, unit, price, input.status(),
+                    input.icon(), input.icon(), input.color(), input.color(), context.tenant(), context.workspaceId(), id);
         }
         audit.record(context, id == null ? "CREATE" : "UPDATE", "CATALOG_ITEM", (UUID) row.get("id"));
         return row;

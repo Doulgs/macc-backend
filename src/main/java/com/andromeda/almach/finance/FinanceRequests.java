@@ -15,21 +15,29 @@ final class FinanceRequests {
     record Account(@NotBlank @Size(max = 160) String name,
                    @NotBlank @Pattern(regexp = "BANK|CHECKING|SAVINGS|CASH|WALLET|CREDIT|CREDIT_CARD|INVESTMENT|OTHER") String type,
                    @Pattern(regexp = "BRL") String currency, @Size(max = 160) String institution, String initialBalance,
-                   LocalDate openingDate, UUID workspaceId) {
+                   LocalDate openingDate, UUID workspaceId, @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*|^$") String icon,
+                   @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color) {
     }
 
     record AccountPatch(@Size(max = 160) String name,
                         @Pattern(regexp = "BANK|CHECKING|SAVINGS|CASH|WALLET|CREDIT|CREDIT_CARD|INVESTMENT|OTHER") String type,
                         @Size(max = 160) String institution,
-                        @Pattern(regexp = "ACTIVE|ARCHIVED") String status) {
+                        @Pattern(regexp = "ACTIVE|ARCHIVED") String status, @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*|^$") String icon,
+                   @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color) {
     }
 
-    record Category(@NotBlank @Size(max = 120) String name, @NotBlank @Pattern(regexp = "INCOME|EXPENSE") String kind,
-                    UUID parentId, UUID workspaceId) {
+    record Category(@NotBlank @Size(max = 120) String name,
+                    @NotBlank @Pattern(regexp = "INCOME|EXPENSE|GENERAL") String kind,
+                    UUID parentId, UUID workspaceId, @Size(max = 500) String description,
+                    @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*") String icon,
+                    @Pattern(regexp = "#[0-9A-Fa-f]{6}") String color) {
     }
 
-    record CategoryPatch(@Size(max = 120) String name, @Pattern(regexp = "INCOME|EXPENSE") String kind,
-                         UUID parentId, @Pattern(regexp = "ACTIVE|ARCHIVED") String status) {
+    record CategoryPatch(@Size(max = 120) String name, @Pattern(regexp = "INCOME|EXPENSE|GENERAL") String kind,
+                         UUID parentId, @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
+                         @Size(max = 500) String description,
+                         @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*|^$") String icon,
+                         @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color) {
     }
 
     record Entry(@NotNull UUID financialAccountId, UUID categoryId,

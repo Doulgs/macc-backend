@@ -108,7 +108,7 @@ class BudgetService {
         var categories = new HashSet<UUID>();
         for (var line : input) {
             if (!categories.add(line.categoryId())) throw ApiError.invalid("A categoria está repetida no orçamento.");
-            var category = records.active("financial_categories", context, line.categoryId());
+            var category = records.active("categories", context, line.categoryId());
             if (!"EXPENSE".equals(category.get("kind")))
                 throw ApiError.invalid("Orçamentos exigem categorias de despesa.");
             BigDecimal threshold = line.alertPercentage() == null ? new BigDecimal("80") : Money.amount(line.alertPercentage(), true);
@@ -130,7 +130,7 @@ class BudgetService {
                             group by coalesce(original.category_id,t.category_id)
                         )
                         select b.*,c.name as category_name,coalesce(r.actual,0) as realized_amount
-                        from budget_lines b join financial_categories c on c.id=b.category_id
+                        from budget_lines b join categories c on c.id=b.category_id
                         left join realized r on r.category_id=b.category_id
                         where b.tenant=? and b.workspace_id=? and b.budget_id=? order by c.name,b.id
                         """, context.tenant(), context.workspaceId(), budget.get("periodStart"), budget.get("periodEnd"),

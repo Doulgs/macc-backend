@@ -44,4 +44,10 @@ public class CatalogItemEntity extends BaseEntity {
 
     @Column(name = "status", nullable = false, length = 32)
     private String status;
+
+    @Column(name = "icon", length = 64)
+    private String icon;
+
+    @Column(name = "color", length = 7)
+    private String color;
 }

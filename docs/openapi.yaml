@@ -1397,6 +1397,53 @@ paths:
                 type: object
       security:
       - bearerAuth: []
+  /api/v1/categories/links/{type}/{id}:
+    parameters:
+    - name: type
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [financial-accounts, transactions, transfers, payables, receivables, sales, customers, catalog-items, budgets, workflows]
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9A-F]{32}$'
+    - name: X-Workspace-Id
+      in: header
+      schema:
+        type: string
+        pattern: '^[0-9A-F]{32}$'
+    get:
+      operationId: listRecordCategories
+      security:
+      - bearerAuth: []
+      responses:
+        "200":
+          description: Categorias disponíveis e selecionadas no workspace
+    put:
+      operationId: replaceRecordCategories
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categoryIds]
+              properties:
+                categoryIds:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: string
+                    pattern: '^[0-9A-F]{32}$'
+      responses:
+        "204":
+          description: Vínculos atualizados
   /api/v1/categories:
     get:
       tags:
@@ -3742,6 +3789,15 @@ components:
     Category:
       type: object
       properties:
+        icon:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
+        description:
+          type: string
+          maxLength: 500
         name:
           type: string
           maxLength: 120
@@ -3749,7 +3805,7 @@ components:
         kind:
           type: string
           minLength: 1
-          pattern: INCOME|EXPENSE
+          enum: [INCOME, EXPENSE, GENERAL]
         parentId:
           type: string
           pattern: '^[0-9A-F]{32}$'
@@ -3762,6 +3818,12 @@ components:
     Account:
       type: object
       properties:
+        icon:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
         name:
           type: string
           maxLength: 160
@@ -3912,6 +3974,12 @@ components:
     Catalog:
       type: object
       properties:
+        icon:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
         name:
           type: string
           maxLength: 160
@@ -4192,13 +4260,22 @@ components:
     CategoryPatch:
       type: object
       properties:
+        icon:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
+        description:
+          type: string
+          maxLength: 500
         name:
           type: string
           maxLength: 120
           minLength: 0
         kind:
           type: string
-          pattern: INCOME|EXPENSE
+          enum: [INCOME, EXPENSE, GENERAL]
         parentId:
           type: string
           pattern: '^[0-9A-F]{32}$'
@@ -4208,6 +4285,12 @@ components:
     AccountPatch:
       type: object
       properties:
+        icon:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
         name:
           type: string
           maxLength: 160

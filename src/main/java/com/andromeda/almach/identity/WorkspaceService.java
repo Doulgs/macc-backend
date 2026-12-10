@@ -90,7 +90,7 @@ class WorkspaceService {
             throw ApiError.conflict("O workspace principal não pode ser excluído.");
         }
         try {
-            store.update("delete from financial_categories where tenant=? and workspace_id=?", context.tenant(), id);
+            store.update("delete from categories where tenant=? and workspace_id=?", context.tenant(), id);
             store.update("delete from workspace_members where tenant=? and workspace_id=?", context.tenant(), id);
             store.update("delete from workspaces where tenant=? and id=?", context.tenant(), id);
         } catch (org.springframework.dao.DataIntegrityViolationException error) {
@@ -108,7 +108,7 @@ class WorkspaceService {
         store.insert("workspace_members", tenant, owner, id, "user_id", userId, "workspace_role", "OWNER");
         scope.bind(tenant, owner, id);
         store.update("""
-                insert into financial_categories (tenant,tenant_owner,workspace_id,name,kind)
+                insert into categories (tenant,tenant_owner,workspace_id,name,kind)
                 values (?,?,?,'Vendas','INCOME'), (?,?,?,'Serviços','INCOME'), (?,?,?,'Operacional','EXPENSE'),
                        (?,?,?,'Pessoal','EXPENSE'), (?,?,?,'Tributos','EXPENSE')
                 """, tenant, owner, id, tenant, owner, id, tenant, owner, id, tenant, owner, id, tenant, owner, id);

@@ -13,22 +13,19 @@ import java.util.UUID;
 
 @Entity
 @Immutable
-@Table(name = "financial_categories")
+@Table(name = "categories_link")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class FinancialCategoryEntity extends BaseEntity {
+public class CategoryLinkEntity extends BaseEntity {
     @Column(name = "workspace_id", nullable = false)
     private UUID workspaceId;
 
-    @Column(name = "parent_id")
-    private UUID parentId;
+    @Column(name = "category_id", nullable = false)
+    private UUID categoryId;
 
-    @Column(name = "name", nullable = false, length = 120)
-    private String name;
+    @Column(name = "record_type", nullable = false, length = 32)
+    private String recordType;
 
-    @Column(name = "kind", nullable = false, length = 32)
-    private String kind;
-
-    @Column(name = "status", nullable = false, length = 32)
-    private String status;
+    @Column(name = "record_id", nullable = false)
+    private UUID recordId;
 }
