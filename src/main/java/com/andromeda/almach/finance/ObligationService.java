@@ -17,12 +17,12 @@ import java.util.UUID;
 class ObligationService {
     private final SqlStore store;
     private final Scope scope;
-    private final CompanyRecords records;
+    private final WorkspaceRecords records;
     private final Ledger ledger;
     private final Idempotency idempotency;
     private final Audit audit;
 
-    ObligationService(SqlStore store, Scope scope, CompanyRecords records, Ledger ledger, Idempotency idempotency, Audit audit) {
+    ObligationService(SqlStore store, Scope scope, WorkspaceRecords records, Ledger ledger, Idempotency idempotency, Audit audit) {
         this.store = store;
         this.scope = scope;
         this.records = records;
@@ -32,27 +32,27 @@ class ObligationService {
     }
 
     @Transactional(readOnly = true)
-    Object list(String table, CompanyRecords.Filter filter) {
-        var context = scope.company("financial.read", FinanceService.FEATURE);
+    Object list(String table, WorkspaceRecords.Filter filter) {
+        var context = scope.workspace("financial.read", FinanceService.FEATURE);
         return records.list(context, filter, table, "r.*", "description", "due_date");
     }
 
     @Transactional(readOnly = true)
     Map<String, Object> get(String table, UUID id) {
-        var context = scope.company("financial.read", FinanceService.FEATURE);
+        var context = scope.workspace("financial.read", FinanceService.FEATURE);
         var obligation = records.find(table, context, id, false);
         obligation.put("payments", payments(context, table, id));
         return obligation;
     }
 
     private List<Map<String, Object>> payments(Scope.Context context, String table, UUID id) {
-        return store.rows("select * from payments where tenant=? and company_id=? and " + paymentColumn(table)
-                + "=? order by paid_at desc,id", context.tenant(), context.companyId(), id);
+        return store.rows("select * from payments where tenant=? and workspace_id=? and " + paymentColumn(table)
+                + "=? order by paid_at desc,id", context.tenant(), context.workspaceId(), id);
     }
 
     Map<String, Object> create(String table, FinanceRequests.Obligation input) {
-        var context = scope.company("financial.write", FinanceService.FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("financial.write", FinanceService.FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         boolean receive = table.equals("receivables");
         BigDecimal amount = Money.amount(input.originalAmount() == null ? input.amount() : input.originalAmount(), false);
         if (receive && input.customerId() != null) records.active("customers", context, input.customerId());
@@ -66,7 +66,7 @@ class ObligationService {
     }
 
     Map<String, Object> patch(String table, UUID id, FinanceRequests.ObligationPatch input) {
-        var context = scope.company("financial.write", FinanceService.FEATURE);
+        var context = scope.workspace("financial.write", FinanceService.FEATURE);
         var row = records.find(table, context, id, true);
         if (!"OPEN".equals(row.get("status")) || row.get("saleId") != null) {
             throw ApiError.conflict("Somente obrigações em aberto e avulsas podem ser editadas.");
@@ -78,15 +78,15 @@ class ObligationService {
         String field = receive ? "customer_id" : "supplier_name";
         var updated = store.require("update " + table + " set " + field + "=coalesce(?," + field + "),"
                         + "description=coalesce(?,description),due_date=coalesce(?,due_date),category_id=coalesce(?,category_id),updated_at=now()"
-                        + " where tenant=? and company_id=? and id=? returning *",
+                        + " where tenant=? and workspace_id=? and id=? returning *",
                 receive ? input.customerId() : input.supplierName(), input.description(), input.dueDate(), input.categoryId(),
-                context.tenant(), context.companyId(), id);
+                context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", entity(table), id);
         return updated;
     }
 
     Map<String, Object> cancel(String table, UUID id) {
-        var context = scope.company("financial.write", FinanceService.FEATURE);
+        var context = scope.workspace("financial.write", FinanceService.FEATURE);
         var obligation = records.find(table, context, id, true);
         if (!"OPEN".equals(obligation.get("status")) || obligation.get("saleId") != null) {
             throw ApiError.conflict("Somente obrigações avulsas sem baixas podem ser canceladas.");
@@ -97,8 +97,8 @@ class ObligationService {
     }
 
     Map<String, Object> pay(String table, UUID id, FinanceRequests.Payment input, String key) {
-        var context = scope.company("financial.write", FinanceService.FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("financial.write", FinanceService.FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         return idempotency.apply(context, table + ":" + id + ":payment", key, input, () -> {
             var obligation = records.find(table, context, id, true);
             if (!List.of("OPEN", "PARTIAL").contains(obligation.get("status"))) {
@@ -127,7 +127,7 @@ class ObligationService {
     }
 
     Map<String, Object> reverse(UUID id, FinanceRequests.Reverse input, String key) {
-        var context = scope.company("transactions.reverse", FinanceService.FEATURE);
+        var context = scope.workspace("transactions.reverse", FinanceService.FEATURE);
         return idempotency.apply(context, "payment:" + id + ":reverse", key, input, () -> {
             var payment = records.find("payments", context, id, true);
             if (!"CONFIRMED".equals(payment.get("status"))) throw ApiError.conflict("A baixa já foi estornada.");
@@ -140,15 +140,15 @@ class ObligationService {
             setOutstanding(table, obligationId, context, updated,
                     updated.compareTo(SqlStore.decimal(obligation, "originalAmount")) == 0 ? "OPEN" : "PARTIAL");
             audit.record(context, "REVERSE", "PAYMENT", id);
-            return store.require("update payments set status='REVERSED',updated_at=now() where tenant=? and company_id=? and id=? returning *",
-                    context.tenant(), context.companyId(), id);
+            return store.require("update payments set status='REVERSED',updated_at=now() where tenant=? and workspace_id=? and id=? returning *",
+                    context.tenant(), context.workspaceId(), id);
         });
     }
 
     private Map<String, Object> setOutstanding(String table, UUID id, Scope.Context context, BigDecimal outstanding, String status) {
         return store.require("update " + table + " set outstanding_amount=?,status=?,updated_at=now()"
-                        + " where tenant=? and company_id=? and id=? returning *",
-                outstanding, status, context.tenant(), context.companyId(), id);
+                        + " where tenant=? and workspace_id=? and id=? returning *",
+                outstanding, status, context.tenant(), context.workspaceId(), id);
     }
 
     private Instant paidAt(Scope.Context context, String input) {

@@ -20,7 +20,7 @@ class OpenApiConfig {
     private static final Set<String> PUBLIC = Set.of("/api/v1/public/branding", "/api/v1/auth/register",
             "/api/v1/auth/login", "/api/v1/auth/select-account", "/api/v1/auth/refresh", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
             "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification", "/api/v1/invitations/accept");
-    private static final Set<String> ACCOUNT = Set.of("/api/v1/auth/logout", "/api/v1/companies", "/api/v1/companies/{id}");
+    private static final Set<String> ACCOUNT = Set.of("/api/v1/auth/logout", "/api/v1/workspaces", "/api/v1/workspaces/{id}");
 
     @Bean
     OpenAPI hourTechApi() {
@@ -41,7 +41,7 @@ class OpenApiConfig {
             if (path.startsWith("/api/v1/platform/")) {
                 if (!path.equals("/api/v1/platform/unlock")) security.addList("platformGrant");
             } else if (!ACCOUNT.contains(path)) {
-                operation.addParametersItem(new HeaderParameter().name("X-Company-Id").required(false)
+                operation.addParametersItem(new HeaderParameter().name("X-Workspace-Id").required(false)
                         .description("Workspace da operação. A API valida o vínculo ativo; sem o cabeçalho, seleciona a empresa padrão autorizada.")
                         .schema(new StringSchema().format("uuid")));
             }

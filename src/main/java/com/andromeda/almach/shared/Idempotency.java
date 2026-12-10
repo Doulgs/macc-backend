@@ -22,7 +22,7 @@ public class Idempotency {
                                      Supplier<Map<String, Object>> execute) {
         if (key == null) return execute.get();
         if (key.isBlank() || key.length() > 180) throw ApiError.bad("Chave de idempotência inválida.");
-        String endpoint = context.companyId() + ":" + operation;
+        String endpoint = context.workspaceId() + ":" + operation;
         String hash = digest(store.json(payload));
         store.row("select pg_advisory_xact_lock(hashtextextended(?,0))",
                 context.tenant() + ":" + context.userId() + ":" + endpoint + ":" + key);

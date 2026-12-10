@@ -19,10 +19,10 @@ class BudgetService {
 
     private final Scope scope;
     private final SqlStore store;
-    private final CompanyRecords records;
+    private final WorkspaceRecords records;
     private final Audit audit;
 
-    BudgetService(Scope scope, SqlStore store, CompanyRecords records, Audit audit) {
+    BudgetService(Scope scope, SqlStore store, WorkspaceRecords records, Audit audit) {
         this.scope = scope;
         this.store = store;
         this.records = records;
@@ -30,19 +30,19 @@ class BudgetService {
     }
 
     @Transactional(readOnly = true)
-    Object list(CompanyRecords.Filter filter) {
-        return records.list(scope.company("budget.read", FEATURE), filter, "budgets", "r.*", "name", "period_start");
+    Object list(WorkspaceRecords.Filter filter) {
+        return records.list(scope.workspace("budget.read", FEATURE), filter, "budgets", "r.*", "name", "period_start");
     }
 
     @Transactional(readOnly = true)
     Object get(UUID id) {
-        var context = scope.company("budget.read", FEATURE);
+        var context = scope.workspace("budget.read", FEATURE);
         return detail(context, records.find("budgets", context, id, false));
     }
 
     Map<String, Object> create(BudgetController.Write input) {
-        var context = scope.company("budget.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("budget.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         period(input);
         var budget = store.insert("budgets", context, "name", input.name().strip(),
                 "period_start", input.periodStart(), "period_end", input.periodEnd());
@@ -53,8 +53,8 @@ class BudgetService {
     }
 
     Map<String, Object> patch(UUID id, BudgetController.Write input) {
-        var context = scope.company("budget.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("budget.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         period(input);
         var budget = records.find("budgets", context, id, true);
         verifyVersion(budget, input.version(), true);
@@ -63,17 +63,17 @@ class BudgetService {
         }
         var updated = store.require("""
                 update budgets set name=?,period_start=?,period_end=?,version=version+1,updated_at=now()
-                where tenant=? and company_id=? and id=? and version=? returning *
-                """, input.name().strip(), input.periodStart(), input.periodEnd(), context.tenant(), context.companyId(), id, input.version());
-        store.update("delete from budget_lines where tenant=? and company_id=? and budget_id=?",
-                context.tenant(), context.companyId(), id);
+                where tenant=? and workspace_id=? and id=? and version=? returning *
+                """, input.name().strip(), input.periodStart(), input.periodEnd(), context.tenant(), context.workspaceId(), id, input.version());
+        store.update("delete from budget_lines where tenant=? and workspace_id=? and budget_id=?",
+                context.tenant(), context.workspaceId(), id);
         createLines(context, id, input.lines());
         audit.record(context, "UPDATE", "BUDGET", id);
         return detail(context, updated);
     }
 
     Map<String, Object> command(UUID id, String action, BudgetController.Command input) {
-        var context = scope.company(action.equals("submit") ? "budget.submit" : "budget.approve", FEATURE);
+        var context = scope.workspace(action.equals("submit") ? "budget.submit" : "budget.approve", FEATURE);
         var budget = records.find("budgets", context, id, true);
         verifyVersion(budget, input == null ? null : input.version(), false);
         String state = (String) budget.get("status");
@@ -98,8 +98,8 @@ class BudgetService {
                     submitted_by=case when ?='SUBMITTED' then ? else submitted_by end,
                     approved_by=case when ?='APPROVED' then ? else approved_by end,
                     approved_at=case when ?='APPROVED' then now() else approved_at end
-                where tenant=? and company_id=? and id=? returning *
-                """, next, next, context.userId(), next, context.userId(), next, context.tenant(), context.companyId(), id);
+                where tenant=? and workspace_id=? and id=? returning *
+                """, next, next, context.userId(), next, context.userId(), next, context.tenant(), context.workspaceId(), id);
         audit.record(context, action.toUpperCase(java.util.Locale.ROOT), "BUDGET", id);
         return detail(context, updated);
     }
@@ -125,16 +125,16 @@ class BudgetService {
                             select coalesce(original.category_id,t.category_id) as category_id, -sum(m.amount_signed) as actual
                             from financial_movements m join financial_transactions t on t.id=m.transaction_id
                             left join financial_transactions original on original.id=t.reversed_transaction_id
-                            where m.tenant=? and m.company_id=? and coalesce(original.type,t.type)='EXPENSE'
+                            where m.tenant=? and m.workspace_id=? and coalesce(original.type,t.type)='EXPENSE'
                                 and t.effective_date between ? and ?
                             group by coalesce(original.category_id,t.category_id)
                         )
                         select b.*,c.name as category_name,coalesce(r.actual,0) as realized_amount
                         from budget_lines b join financial_categories c on c.id=b.category_id
                         left join realized r on r.category_id=b.category_id
-                        where b.tenant=? and b.company_id=? and b.budget_id=? order by c.name,b.id
-                        """, context.tenant(), context.companyId(), budget.get("periodStart"), budget.get("periodEnd"),
-                context.tenant(), context.companyId(), budget.get("id"));
+                        where b.tenant=? and b.workspace_id=? and b.budget_id=? order by c.name,b.id
+                        """, context.tenant(), context.workspaceId(), budget.get("periodStart"), budget.get("periodEnd"),
+                context.tenant(), context.workspaceId(), budget.get("id"));
         BigDecimal totalLimit = BigDecimal.ZERO;
         BigDecimal totalRealized = BigDecimal.ZERO;
         for (var line : lines) {
@@ -156,8 +156,8 @@ class BudgetService {
         budget.put("approvals", store.rows("""
                 select a.id,a.user_id,u.full_name as actor_name,a.decision,a.comment,a.decided_at
                 from budget_approvals a join users u on u.id=a.user_id
-                where a.tenant=? and a.company_id=? and a.budget_id=? order by a.decided_at,a.id
-                """, context.tenant(), context.companyId(), budget.get("id")));
+                where a.tenant=? and a.workspace_id=? and a.budget_id=? order by a.decided_at,a.id
+                """, context.tenant(), context.workspaceId(), budget.get("id")));
         return budget;
     }
 

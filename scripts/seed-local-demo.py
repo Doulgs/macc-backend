@@ -38,10 +38,10 @@ tenant = query("select id from accounts where slug='syntaxsoul' and plan_code<>'
 if not tenant or '\n' in tenant:
     raise SystemExit('Expected exactly one local SyntaxSoul workspace.')
 owner = query(f"select tenant_owner from accounts where id='{tenant}'")
-company = query(f"select id from companies where tenant='{tenant}' and is_primary")
+workspace = query(f"select id from workspaces where tenant='{tenant}' and is_primary")
 actor = query(f"select user_id from accounts_users where tenant='{tenant}' and is_owner limit 1")
-if not company or not actor:
-    raise SystemExit('Expected an existing primary company and owner membership.')
+if not workspace or not actor:
+    raise SystemExit('Expected an existing primary workspace and owner membership.')
 if query(f"select count(*) from idempotency_keys where endpoint='DEMO_SEED' and tenant='{tenant}'") != '0':
     raise SystemExit('Demo dataset already exists; no data changed.')
 
@@ -78,8 +78,10 @@ def literal(value):
 
 def insert(table, fixture_key, scoped=True, **values):
     record = {'id': uid(fixture_key), 'tenant': tenant, 'tenant_owner': owner}
+    if table == 'users':
+        del record['tenant'], record['tenant_owner']
     if scoped:
-        record['company_id'] = company
+        record['workspace_id'] = workspace
     record.update(values)
     sql.append(f"INSERT INTO {table} ({','.join(record)}) VALUES ({','.join(map(literal, record.values()))});")
     counts[table] = counts.get(table, 0) + 1
@@ -98,12 +100,12 @@ for i, (name, role) in enumerate([('Ana Martins', 'FINANCE'), ('Bruno Costa', 'S
                   email=f'demo.{i}@example.test', normalized_email=f'demo.{i}@example.test',
                   password_hash='!disabled-demo-login', email_verified_at=str(today), status='ACTIVE')
     insert('accounts_users', f'member/{i}', False, account_id=tenant, user_id=user, membership_role='MEMBER')
-    insert('users_companies', f'access/{i}', user_id=user, company_role=role)
+    insert('workspace_members', f'access/{i}', user_id=user, workspace_role=role)
     users.append(user)
 
-branch = insert('companies', 'branch', False, legal_name='SyntaxSoul Laboratório [DEMO]',
+branch = insert('workspaces', 'branch', False, legal_name='SyntaxSoul Laboratório [DEMO]',
                 trade_name='Filial de demonstração', is_primary=False)
-insert('users_companies', 'branch-owner', False, company_id=branch, user_id=actor, company_role='ADMIN')
+insert('workspace_members', 'branch-owner', False, workspace_id=branch, user_id=actor, workspace_role='OWNER')
 for feature in query('select id from features order by feature_key').splitlines():
     if query(f"select count(*) from account_features where tenant='{tenant}' and feature_id='{feature}'") == '0':
         insert('account_features', 'feature/' + feature, False, account_id=tenant, feature_id=feature, enabled=True)
@@ -240,32 +242,31 @@ for i, status in enumerate(['DRAFT','PAUSED']):
                    error_code='DEMO_SIMULATED_FAILURE' if state=='FAILED' else None)
 for i in range(8):
     insert('notification_events', f'notification/{i}', False, user_id=actor, type='NOTIFY_FINANCE' if i%2 else 'REQUEST_APPROVAL',
-           payload_json={'companyId':company,'workflow':'Aviso de despesas [DEMO]','trigger':'EXPENSE_CONFIRMED','demo':True},
+           payload_json={'workspaceId':workspace,'workflow':'Aviso de despesas [DEMO]','trigger':'EXPENSE_CONFIRMED','demo':True},
            status='READ' if i%3==0 else 'UNREAD', read_at=str(today) if i%3==0 else None)
 
 for i in range(3):
     insert('invitations', f'invitation/{i}', account_id=tenant, email=f'convite.{i}@example.test', role=['FINANCE','SALES','VIEWER'][i],
            token_hash=hashlib.sha256(f'{MARKER}/invite/{i}'.encode()).hexdigest(), expires_at=str(today-dt.timedelta(days=1)), invited_by=actor,
            accepted_at=str(today-dt.timedelta(days=2)) if i==1 else None, revoked_at=str(today) if i==2 else None)
-for table in ['refresh_sessions','password_reset_tokens','email_verification_tokens']:
-    extra={'family_id':uid('session-family'), 'revoked_at':str(today)} if table=='refresh_sessions' else {'used_at':str(today-dt.timedelta(days=2))}
-    insert(table, table, False, user_id=users[1], token_hash=hashlib.sha256((MARKER+table).encode()).hexdigest(),
-           expires_at=str(today-dt.timedelta(days=1)), **extra)
+insert('refresh_sessions', 'refresh_sessions', False, user_id=users[1],
+       token_hash=hashlib.sha256((MARKER+'refresh_sessions').encode()).hexdigest(),
+       expires_at=str(today-dt.timedelta(days=1)), family_id=uid('session-family'), revoked_at=str(today))
 insert('idempotency_keys','idempotency',False,key=MARKER,actor_user_id=actor,endpoint='DEMO_SEED',
        payload_hash=hashlib.sha256(MARKER.encode()).hexdigest(),response_status=201,response_json={'demo':True},expires_at=str(today-dt.timedelta(days=1)))
-insert('outbox_events','outbox',False,aggregate_type='DEMO',aggregate_id=company,event_type='DEMO',
+insert('outbox_events','outbox',False,aggregate_type='DEMO',aggregate_id=workspace,event_type='DEMO',
        payload_json={'demo':True},published_at=str(today)+' 12:00:00-03')
 
 # Only a revoked fictitious platform user receives inert platform fixtures.
 platform='019aa000-0000-7000-8000-000000000002'
-platform_user=insert('users','platform-user',False,tenant=platform,full_name='Operador inativo [DEMO]',
+platform_user=insert('users','platform-user',False,full_name='Operador inativo [DEMO]',
                      email='platform.demo@example.test',normalized_email='platform.demo@example.test',password_hash='!disabled-demo-login',status='REVOKED')
 insert('platform_mfa_state','platform-mfa',False,tenant=platform,user_id=platform_user,last_tick=-1,attempts=0)
 insert('platform_grants','platform-grant',False,tenant=platform,user_id=platform_user,family_id=uid('platform-family'),
        token_hash=hashlib.sha256((MARKER+'platform').encode()).hexdigest(),expires_at=str(today-dt.timedelta(days=1)))
 
 # An extra workspace can be selected by the real owner and has its own small ledger.
-company=branch
+workspace=branch
 branch_account=insert('financial_accounts','branch-account',name='Caixa da filial [DEMO]',type='CASH',initial_balance=0,opening_date=month)
 transaction('Filial/serviço','INCOME',2800,today,account=branch_account)
 

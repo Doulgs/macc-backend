@@ -15,14 +15,14 @@ import static com.andromeda.almach.identity.IdentityRequests.*;
 @RequestMapping("/api/v1")
 class IdentityController {
     private final AuthService auth;
-    private final CompanyService companies;
+    private final WorkspaceService workspaces;
     private final TeamService team;
     private final AuthRateLimit limits;
     private final TrustedBrand brand;
 
-    IdentityController(AuthService auth, CompanyService companies, TeamService team, AuthRateLimit limits, TrustedBrand brand) {
+    IdentityController(AuthService auth, WorkspaceService workspaces, TeamService team, AuthRateLimit limits, TrustedBrand brand) {
         this.auth = auth;
-        this.companies = companies;
+        this.workspaces = workspaces;
         this.team = team;
         this.limits = limits;
         this.brand = brand;
@@ -32,7 +32,7 @@ class IdentityController {
     Map<String, Object> branding(HttpServletRequest request) {
         var result = brand.resolve(request);
         result.remove("id");
-        result.put("loginOptions", Map.of("workspaceSlugRequired", false));
+        result.put("loginOptions", Map.of("accountSlugRequired", false));
         return result;
     }
 
@@ -74,6 +74,11 @@ class IdentityController {
         return auth.me();
     }
 
+    @PatchMapping("/auth/profile")
+    Map<String, Object> updateProfile(@Valid @RequestBody ProfilePatch body) {
+        return auth.updateProfile(body);
+    }
+
     @PostMapping("/auth/forgot-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void forgot(@Valid @RequestBody EmailAction body, HttpServletRequest request) {
@@ -102,26 +107,26 @@ class IdentityController {
         auth.verify(body, request);
     }
 
-    @GetMapping("/companies")
-    Object companies(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
-        return companies.list(page, size);
+    @GetMapping("/workspaces")
+    Object workspaces(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return workspaces.list(page, size);
     }
 
-    @PostMapping("/companies")
+    @PostMapping("/workspaces")
     @ResponseStatus(HttpStatus.CREATED)
-    Map<String, Object> createCompany(@Valid @RequestBody CompanyInput input) {
-        return companies.create(input);
+    Map<String, Object> createWorkspace(@Valid @RequestBody WorkspaceInput input) {
+        return workspaces.create(input);
     }
 
-    @PatchMapping("/companies/{id}")
-    Map<String, Object> patchCompany(@PathVariable UUID id, @Valid @RequestBody CompanyPatch input) {
-        return companies.update(id, input);
+    @PatchMapping("/workspaces/{id}")
+    Map<String, Object> patchWorkspace(@PathVariable UUID id, @Valid @RequestBody WorkspacePatch input) {
+        return workspaces.update(id, input);
     }
 
-    @DeleteMapping("/companies/{id}")
+    @DeleteMapping("/workspaces/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void archiveCompany(@PathVariable UUID id) {
-        companies.archive(id);
+    void deleteWorkspace(@PathVariable UUID id) {
+        workspaces.delete(id);
     }
 
     @GetMapping({"/users", "/memberships"})

@@ -1,6 +1,6 @@
 package com.andromeda.almach.budgeting;
 
-import com.andromeda.almach.shared.CompanyRecords.Filter;
+import com.andromeda.almach.shared.WorkspaceRecords.Filter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -57,7 +57,7 @@ class BudgetController {
 
     record Write(@NotBlank @Size(max = 160) String name, @NotNull LocalDate periodStart, @NotNull LocalDate periodEnd,
                  @PositiveOrZero Integer version, @NotNull @Size(min = 1, max = 150) List<@NotNull @Valid Line> lines,
-                 UUID companyId) {
+                 UUID workspaceId) {
     }
 
     record Command(@PositiveOrZero Integer version, @Size(max = 500) String comment) {

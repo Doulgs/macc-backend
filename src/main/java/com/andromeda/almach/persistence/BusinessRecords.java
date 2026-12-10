@@ -29,13 +29,15 @@ public final class BusinessRecords {
     @Entity
     @Immutable
     @Table(name = "users")
-    public static class UsersRecord extends BaseEntity {
+    public static class UsersRecord {
+        @jakarta.persistence.Id
+        private java.util.UUID id;
     }
 
     @Entity
     @Immutable
-    @Table(name = "companies")
-    public static class CompaniesRecord extends BaseEntity {
+    @Table(name = "workspaces")
+    public static class WorkspacesRecord extends BaseEntity {
     }
 
     @Entity
@@ -46,8 +48,8 @@ public final class BusinessRecords {
 
     @Entity
     @Immutable
-    @Table(name = "users_companies")
-    public static class UsersCompaniesRecord extends BaseEntity {
+    @Table(name = "workspace_members")
+    public static class WorkspaceMembersRecord extends BaseEntity {
     }
 
     @Entity
@@ -72,18 +74,6 @@ public final class BusinessRecords {
     @Immutable
     @Table(name = "refresh_sessions")
     public static class RefreshSessionsRecord extends BaseEntity {
-    }
-
-    @Entity
-    @Immutable
-    @Table(name = "password_reset_tokens")
-    public static class PasswordResetTokensRecord extends BaseEntity {
-    }
-
-    @Entity
-    @Immutable
-    @Table(name = "email_verification_tokens")
-    public static class EmailVerificationTokensRecord extends BaseEntity {
     }
 
     @Entity

@@ -48,15 +48,15 @@ public class SqlStore {
     }
 
     public Map<String, Object> insert(String table, Scope.Context context, Object... values) {
-        return insert(table, context.tenant(), context.owner(), context.companyId(), values);
+        return insert(table, context.tenant(), context.owner(), context.workspaceId(), values);
     }
 
-    public Map<String, Object> insert(String table, UUID tenant, UUID owner, UUID company, Object... values) {
+    public Map<String, Object> insert(String table, UUID tenant, UUID owner, UUID workspace, Object... values) {
         List<String> columns = new ArrayList<>(List.of("tenant", "tenant_owner"));
         List<Object> parameters = new ArrayList<>(List.of(tenant, owner));
-        if (company != null) {
-            columns.add("company_id");
-            parameters.add(company);
+        if (workspace != null) {
+            columns.add("workspace_id");
+            parameters.add(workspace);
         }
         for (int index = 0; index < values.length; index += 2) {
             columns.add(identifier((String) values[index]));

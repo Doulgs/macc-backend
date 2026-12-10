@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: HourTech API
   description: Valores monetários decimais são serializados como strings. IDs de domínio
-    são UUID v7.
+    são UUIDv7 em hexadecimal maiúsculo com 32 caracteres.
   version: 1.0.0
 servers:
 - url: /
@@ -24,7 +24,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: key
         in: path
         required: true
@@ -52,14 +52,14 @@ paths:
       - workflow-controller
       operationId: list
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -76,14 +76,14 @@ paths:
       - workflow-controller
       operationId: create
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -110,15 +110,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -139,15 +139,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -209,13 +209,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -226,14 +226,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -253,14 +253,14 @@ paths:
         required: true
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -328,13 +328,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -345,14 +345,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -372,14 +372,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -406,7 +406,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: action
         in: path
         required: true
@@ -417,14 +417,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -491,14 +491,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -513,14 +513,14 @@ paths:
       - sales-controller
       operationId: create_1
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -547,7 +547,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: action
         in: path
         required: true
@@ -558,14 +558,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -591,20 +591,20 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: Idempotency-Key
         in: header
         required: true
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -631,20 +631,20 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: Idempotency-Key
         in: header
         required: true
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -671,15 +671,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -700,15 +700,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -770,13 +770,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -787,14 +787,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -809,14 +809,14 @@ paths:
       - finance-controller
       operationId: createObligation
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -884,13 +884,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -901,14 +901,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -923,14 +923,14 @@ paths:
       - finance-controller
       operationId: createObligation_1
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1009,7 +1009,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1035,7 +1035,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1068,13 +1068,13 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: domainId
         in: path
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1116,20 +1116,20 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: Idempotency-Key
         in: header
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1155,15 +1155,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "204":
           description: No Content
@@ -1193,14 +1193,14 @@ paths:
       - identity-controller
       operationId: invite
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1237,14 +1237,14 @@ paths:
           type: integer
           format: int32
           default: 25
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1259,14 +1259,14 @@ paths:
       - identity-controller
       operationId: invite_1
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1335,13 +1335,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -1352,14 +1352,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1374,14 +1374,14 @@ paths:
       - finance-controller
       operationId: createCategory
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1449,13 +1449,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -1466,14 +1466,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1488,14 +1488,14 @@ paths:
       - finance-controller
       operationId: createCategory_1
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1563,13 +1563,13 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: categoryId
         in: query
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: type
         in: query
         required: false
@@ -1580,14 +1580,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1602,14 +1602,14 @@ paths:
       - finance-controller
       operationId: createAccount
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1631,14 +1631,14 @@ paths:
       - report-controller
       operationId: export
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1707,14 +1707,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1729,14 +1729,14 @@ paths:
       - sales-controller
       operationId: customer
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1752,11 +1752,11 @@ paths:
                 type: object
       security:
       - bearerAuth: []
-  /api/v1/companies:
+  /api/v1/workspaces:
     get:
       tags:
       - identity-controller
-      operationId: companies
+      operationId: workspaces
       parameters:
       - name: page
         in: query
@@ -1784,12 +1784,12 @@ paths:
     post:
       tags:
       - identity-controller
-      operationId: createCompany
+      operationId: createWorkspace
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CompanyInput"
+              $ref: "#/components/schemas/WorkspaceInput"
         required: true
       responses:
         "201":
@@ -1853,14 +1853,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1875,14 +1875,14 @@ paths:
       - sales-controller
       operationId: catalog
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -1945,14 +1945,14 @@ paths:
         required: false
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -1967,14 +1967,14 @@ paths:
       - budget-controller
       operationId: create_2
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2001,20 +2001,20 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       - name: action
         in: path
         required: true
         schema:
           type: string
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2193,15 +2193,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2221,15 +2221,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2256,15 +2256,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2284,15 +2284,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2319,15 +2319,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2347,15 +2347,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2382,15 +2382,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2410,15 +2410,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2445,15 +2445,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2473,15 +2473,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2513,7 +2513,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2546,7 +2546,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2574,15 +2574,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2610,15 +2610,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2638,15 +2638,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2673,15 +2673,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2701,15 +2701,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2736,15 +2736,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2764,15 +2764,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2799,15 +2799,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2827,15 +2827,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2851,23 +2851,23 @@ paths:
                 type: object
       security:
       - bearerAuth: []
-  /api/v1/companies/{id}:
+  /api/v1/workspaces/{id}:
     patch:
       tags:
       - identity-controller
-      operationId: patchCompany
+      operationId: patchWorkspace
       parameters:
       - name: id
         in: path
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CompanyPatch"
+              $ref: "#/components/schemas/WorkspacePatch"
         required: true
       responses:
         "200":
@@ -2882,14 +2882,14 @@ paths:
     delete:
       tags:
       - identity-controller
-      operationId: archiveCompany
+      operationId: archiveWorkspace
       parameters:
       - name: id
         in: path
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "204":
           description: Workspace arquivado
@@ -2910,15 +2910,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -2938,15 +2938,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -2973,15 +2973,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3001,15 +3001,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       requestBody:
         content:
           application/json:
@@ -3036,15 +3036,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3084,15 +3084,15 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3152,7 +3152,7 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3169,14 +3169,14 @@ paths:
       - workflow-controller
       operationId: notifications
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3208,14 +3208,14 @@ paths:
           type: integer
           format: int32
           default: 25
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3236,15 +3236,15 @@ paths:
         required: true
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3282,15 +3282,15 @@ paths:
         required: false
         schema:
           type: string
-          format: uuid
-      - name: X-Company-Id
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3300,20 +3300,41 @@ paths:
                 type: object
       security:
       - bearerAuth: []
+  /api/v1/auth/profile:
+    patch:
+      tags: [identity-controller]
+      operationId: updateProfile
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePatch'
+      responses:
+        "200":
+          description: Perfil global atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Dados inválidos
   /api/v1/auth/me:
     get:
       tags:
       - identity-controller
       operationId: me
       parameters:
-      - name: X-Company-Id
+      - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
-          alho, seleciona a empresa padrão autorizada."
+          alho, seleciona o workspace padrão autorizado."
         required: false
         schema:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       responses:
         "200":
           description: OK
@@ -3331,7 +3352,7 @@ components:
       properties:
         enabled:
           type: boolean
-        companyLimit:
+        workspaceLimit:
           type: integer
           format: int32
           maximum: 10000
@@ -3403,7 +3424,7 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         name:
           type: string
         status:
@@ -3424,10 +3445,10 @@ components:
       properties:
         sourceAccountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         destinationAccountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         amount:
           type: string
           minLength: 1
@@ -3438,9 +3459,9 @@ components:
           type: string
           maxLength: 240
           minLength: 0
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - amount
       - destinationAccountId
@@ -3451,10 +3472,10 @@ components:
       properties:
         financialAccountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         categoryId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         type:
           type: string
           minLength: 1
@@ -3475,9 +3496,9 @@ components:
         status:
           type: string
           pattern: DRAFT|SCHEDULED|CONFIRMED
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - amount
       - description
@@ -3499,7 +3520,7 @@ components:
       properties:
         catalogItemId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         description:
           type: string
           maxLength: 240
@@ -3518,7 +3539,7 @@ components:
       properties:
         customerId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         items:
           type: array
           items:
@@ -3544,9 +3565,9 @@ components:
           type: integer
           format: int32
           minimum: 0
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - customerId
       - firstDueDate
@@ -3568,7 +3589,7 @@ components:
       properties:
         financialAccountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         amount:
           type: string
           minLength: 1
@@ -3576,9 +3597,9 @@ components:
           type: string
           maxLength: 50
           minLength: 0
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - amount
       - financialAccountId
@@ -3591,7 +3612,7 @@ components:
           minLength: 0
         customerId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         description:
           type: string
           maxLength: 240
@@ -3605,10 +3626,10 @@ components:
           format: date
         categoryId:
           type: string
-          format: uuid
-        companyId:
+          pattern: '^[0-9A-F]{32}$'
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - description
       - dueDate
@@ -3664,7 +3685,7 @@ components:
     Accept:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -3683,7 +3704,7 @@ components:
       required:
       - password
       - token
-      - workspaceSlug
+      - accountSlug
     Session:
       type: object
       properties:
@@ -3694,11 +3715,11 @@ components:
         expiresIn:
           type: integer
           format: int32
-        workspaceSlug:
+        accountSlug:
           type: string
-        activeCompanyId:
+        activeWorkspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
     Invite:
       type: object
       properties:
@@ -3707,15 +3728,15 @@ components:
           format: email
           maxLength: 254
           minLength: 0
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         role:
           type: string
           minLength: 1
           pattern: ADMIN|FINANCE|SALES|VIEWER
       required:
-      - companyId
+      - workspaceId
       - email
       - role
     Category:
@@ -3731,10 +3752,10 @@ components:
           pattern: INCOME|EXPENSE
         parentId:
           type: string
-          format: uuid
-        companyId:
+          pattern: '^[0-9A-F]{32}$'
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - kind
       - name
@@ -3761,9 +3782,9 @@ components:
         openingDate:
           type: string
           format: date
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - name
       - type
@@ -3781,7 +3802,7 @@ components:
           format: date
         accountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - report
     Customer:
@@ -3815,12 +3836,54 @@ components:
         status:
           type: string
           pattern: ACTIVE|ARCHIVED
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - name
-    CompanyInput:
+    ProfilePatch:
+      type: object
+      properties:
+        displayName:
+          type: string
+        legalName:
+          type: string
+        tradeName:
+          type: string
+        personType:
+          type: string
+        document:
+          type: string
+        documentCountry:
+          type: string
+        birthDate:
+          type: string
+        phoneNumber:
+          type: string
+        phoneCountryCode:
+          type: string
+        country:
+          type: string
+        state:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+        street:
+          type: string
+        streetNumber:
+          type: string
+        neighborhood:
+          type: string
+        addressComplement:
+          type: string
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+    DocumentType:
+      type: string
+      enum: [CPF, CNPJ, PASSPORT, RG, NATIONAL_ID, TAX_ID, DRIVER_LICENSE, OTHER]
+    WorkspaceInput:
       type: object
       properties:
         legalName:
@@ -3832,9 +3895,7 @@ components:
           maxLength: 160
           minLength: 0
         documentType:
-          type: string
-          maxLength: 16
-          minLength: 0
+          $ref: '#/components/schemas/DocumentType'
         documentNumber:
           type: string
           maxLength: 32
@@ -3876,9 +3937,9 @@ components:
         status:
           type: string
           pattern: ACTIVE|ARCHIVED
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - basePrice
       - kind
@@ -3888,7 +3949,7 @@ components:
       properties:
         categoryId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         limitAmount:
           type: string
           minLength: 1
@@ -3924,9 +3985,9 @@ components:
             $ref: "#/components/schemas/Line"
           maxItems: 150
           minItems: 1
-        companyId:
+        workspaceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
       required:
       - lines
       - name
@@ -3935,7 +3996,7 @@ components:
     Verify:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -3945,11 +4006,11 @@ components:
           minLength: 0
       required:
       - token
-      - workspaceSlug
+      - accountSlug
     Reset:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -3964,11 +4025,11 @@ components:
       required:
       - password
       - token
-      - workspaceSlug
+      - accountSlug
     EmailAction:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -3979,7 +4040,7 @@ components:
           minLength: 0
       required:
       - email
-      - workspaceSlug
+      - accountSlug
     Register:
       type: object
       properties:
@@ -3996,17 +4057,17 @@ components:
           type: string
           maxLength: 72
           minLength: 10
-        company:
-          $ref: "#/components/schemas/CompanyInput"
+        workspace:
+          $ref: "#/components/schemas/WorkspaceInput"
       required:
-      - company
+      - workspace
       - email
       - fullName
       - password
     Refresh:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -4016,7 +4077,7 @@ components:
           minLength: 0
       required:
       - refreshToken
-      - workspaceSlug
+      - accountSlug
     Logout:
       type: object
       properties:
@@ -4038,7 +4099,7 @@ components:
             properties:
               id:
                 type: string
-                format: uuid
+                pattern: '^[0-9A-F]{32}$'
               name:
                 type: string
     SelectAccount:
@@ -4050,11 +4111,11 @@ components:
           maxLength: 96
         accountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
     Login:
       type: object
       properties:
-        workspaceSlug:
+        accountSlug:
           type: string
           maxLength: 96
           minLength: 0
@@ -4075,10 +4136,10 @@ components:
       properties:
         financialAccountId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         categoryId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         description:
           type: string
           maxLength: 240
@@ -4100,7 +4161,7 @@ components:
           minLength: 0
         customerId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         description:
           type: string
           maxLength: 240
@@ -4110,7 +4171,7 @@ components:
           format: date
         categoryId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
     AccountInput:
       type: object
       properties:
@@ -4140,7 +4201,7 @@ components:
           pattern: INCOME|EXPENSE
         parentId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         status:
           type: string
           pattern: ACTIVE|ARCHIVED
@@ -4161,7 +4222,7 @@ components:
         status:
           type: string
           pattern: ACTIVE|ARCHIVED
-    CompanyPatch:
+    WorkspacePatch:
       type: object
       properties:
         legalName:
@@ -4173,9 +4234,7 @@ components:
           maxLength: 160
           minLength: 0
         documentType:
-          type: string
-          maxLength: 16
-          minLength: 0
+          $ref: '#/components/schemas/DocumentType'
         documentNumber:
           type: string
           maxLength: 32
@@ -4192,7 +4251,7 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         version:
           type: integer
           format: int32
@@ -4202,7 +4261,7 @@ components:
           type: string
         sourceId:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         startedAt:
           type: string
           format: date-time
@@ -4219,7 +4278,7 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9A-F]{32}$'
         type:
           type: string
         payload: {}

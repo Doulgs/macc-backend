@@ -92,14 +92,15 @@ class PlatformAccess implements ApplicationRunner {
         transaction.executeWithoutResult(status -> {
             scope.bind(TENANT, OWNER, null);
             store.row("select pg_advisory_xact_lock(9008372201)");
-            if (store.row("select id from users where tenant=? and normalized_email=?", TENANT, email) != null) return;
+            scope.authenticateEmail(email);
+            if (store.row("select u.id from users u join accounts_users m on u.id=m.user_id where m.tenant=? and u.normalized_email=?", TENANT, email) != null) return;
             if (Boolean.TRUE.equals(store.scalar("select exists(select 1 from accounts_users where tenant=? and membership_role='OWNER')", Boolean.class, TENANT))) {
                 throw new IllegalStateException("An operator already exists; rotate credentials instead of provisioning another");
             }
             var user = (UUID) store.require("""
-                    insert into users(tenant,tenant_owner,full_name,email,normalized_email,password_hash,email_verified_at)
-                    values (?,?,'Operador HourTech',?,?,?,now()) returning id
-                    """, TENANT, OWNER, email, email, passwordEncoder.encode(bootstrapPassword)).get("id");
+                    insert into users(full_name,email,normalized_email,password_hash,email_verified_at)
+                    values ('Operador HourTech',?,?,?,now()) returning id
+                    """, email, email, passwordEncoder.encode(bootstrapPassword)).get("id");
             store.update("""
                     insert into accounts_users(tenant,tenant_owner,account_id,user_id,membership_role,is_owner)
                     values(?,?,?,?,'OWNER',true)
@@ -156,8 +157,8 @@ class PlatformAccess implements ApplicationRunner {
     private Scope.Context operator() {
         var actor = scope.account();
         if (key.length == 0 || !TENANT.equals(actor.tenant()) || !OWNER.equals(actor.owner()) || !actor.membershipRole().equals("OWNER")
-                || store.row("select id from users where tenant=? and id=? and normalized_email=? and email_verified_at is not null",
-                TENANT, actor.userId(), email) == null) throw ApiError.forbidden();
+                || store.row("select id from users where id=? and normalized_email=? and email_verified_at is not null",
+                actor.userId(), email) == null) throw ApiError.forbidden();
         return actor;
     }
 

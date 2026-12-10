@@ -12,9 +12,9 @@ import java.util.*;
 @Component
 public class Scope {
     private static final Set<String> READ = Set.of("financial.read", "budget.read", "sales.read", "customer.read",
-            "catalog.read", "dashboard.read", "reports.read", "workflows.read", "companies.read");
+            "catalog.read", "dashboard.read", "reports.read", "workflows.read", "workspaces.read");
     private static final Set<String> SALES_READ = Set.of("sales.read", "customer.read", "catalog.read",
-            "dashboard.read", "companies.read");
+            "dashboard.read", "workspaces.read");
     private static final Set<String> FINANCE = Set.of("financial.write", "transactions.confirm", "transactions.reverse",
             "transfers.create", "budget.write", "budget.submit", "reports.export");
     private static final Set<String> SALES = Set.of("sales.write", "sales.confirm", "sales.cancel",
@@ -35,22 +35,32 @@ public class Scope {
 
     public static UUID uuid(String value) {
         try {
-            UUID id = UUID.fromString(value);
-            if (!id.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
-            return id;
+            return Identifiers.parse(value);
         } catch (IllegalArgumentException | NullPointerException error) {
             throw ApiError.bad("Identificador inválido.");
         }
     }
 
-    public void bind(UUID tenant, UUID owner, UUID company) {
+    public void bind(UUID tenant, UUID owner, UUID workspace) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Tenant scope requires an active transaction");
         }
         store.row("""
                 select set_config('app.tenant_id', ?, true), set_config('app.tenant_owner_id', ?, true),
-                    set_config('app.company_id', ?, true)
-                """, tenant.toString(), owner.toString(), company == null ? "" : company.toString());
+                    set_config('app.workspace_id', ?, true)
+                """, tenant.toString(), owner.toString(), workspace == null ? "" : workspace.toString());
+    }
+
+    public void authenticateEmail(String email) {
+        store.row("select set_config('app.auth_email', ?, true)", email);
+    }
+
+    public void authenticateUser(UUID userId) {
+        store.row("select set_config('app.auth_user_id', ?, true)", userId.toString());
+    }
+
+    public void authenticateToken(String hash) {
+        store.row("select set_config('app.auth_token', ?, true)", hash);
     }
 
     public Context account() {
@@ -71,38 +81,39 @@ public class Scope {
                   and u.session_version=? and exists (
                     select 1 from refresh_sessions s where s.tenant=m.tenant and s.user_id=u.id and s.family_id=?
                       and s.revoked_at is null and s.rotated_at is null and s.expires_at>now()
-                      and s.credential_version=coalesce((select i.credential_version from login_identities i where i.id=u.login_identity_id),0))
+                      and s.credential_version=u.session_version)
                 """, tenant, user, jwt.getClaimAsString("version") == null ? -1 : Integer.valueOf(jwt.getClaimAsString("version")), family);
         if (membership == null) throw ApiError.unauthorized();
+        authenticateUser(user);
         request.setAttribute("almach.emailVerified", membership.get("emailVerifiedAt") != null);
         return new Context(tenant, owner, user, null, null, (String) membership.get("membershipRole"));
     }
 
-    public Context company(String permission, String feature) {
+    public Context workspace(String permission, String feature) {
         Context account = account();
-        return company(account, requestedCompany(), permission, feature);
+        return workspace(account, requestedWorkspace(), permission, feature);
     }
 
-    public Context company(Context account, UUID company, String permission, String feature) {
-        List<Map<String, Object>> choices = company == null ? companies(account) : store.rows("""
-                select c.id, uc.company_role as role from companies c join users_companies uc on uc.company_id=c.id
+    public Context workspace(Context account, UUID workspace, String permission, String feature) {
+        List<Map<String, Object>> choices = workspace == null ? workspaces(account) : store.rows("""
+                select c.id, uc.workspace_role as role from workspaces c join workspace_members uc on uc.workspace_id=c.id
                 where c.tenant=? and uc.user_id=? and c.id=? and c.status='ACTIVE' and uc.status='ACTIVE'
-                """, account.tenant(), account.userId(), company);
+                """, account.tenant(), account.userId(), workspace);
         if (choices.isEmpty()) throw ApiError.forbidden();
         var selected = choices.getFirst();
         var context = new Context(account.tenant(), account.owner(), account.userId(), (UUID) selected.get("id"),
                 (String) selected.get("role"), account.membershipRole());
         if (feature != null && !features(context).contains(feature)) throw ApiError.forbidden();
         if (permission != null && !permissions(context).contains(permission)) throw ApiError.forbidden();
-        bind(context.tenant(), context.owner(), context.companyId());
+        bind(context.tenant(), context.owner(), context.workspaceId());
         return context;
     }
 
-    public List<Map<String, Object>> companies(Context account) {
+    public List<Map<String, Object>> workspaces(Context account) {
         return store.rows("""
-                select c.id,c.legal_name,c.trade_name,c.document_type,c.document_number,c.currency,c.timezone,
-                       c.is_primary,c.status,uc.company_role as role
-                from companies c join users_companies uc on uc.company_id=c.id
+                select c.id,c.legal_name,c.trade_name,c.document_type,c.document as document_number,c.currency,c.timezone,
+                       c.is_primary,c.status,uc.workspace_role as role
+                from workspaces c join workspace_members uc on uc.workspace_id=c.id
                 where c.tenant=? and uc.user_id=? and c.status='ACTIVE' and uc.status='ACTIVE'
                 order by c.is_primary desc,c.legal_name,c.id
                 """, account.tenant(), account.userId());
@@ -120,17 +131,17 @@ public class Scope {
 
     public Set<String> permissions(Context context) {
         Set<String> result = new LinkedHashSet<>();
-        if (accountAdmin(context)) result.add("companies.manage");
+        if (accountAdmin(context)) result.add("workspaces.manage");
         if ("OWNER".equals(context.membershipRole())
                 && context.tenant().equals(UUID.fromString("019aa000-0000-7000-8000-000000000002")))
             result.add("platform.read");
-        if (context.companyRole() == null) return result;
-        String role = context.companyRole();
+        if (context.workspaceRole() == null) return result;
+        String role = context.workspaceRole();
         result.addAll(role.equals("SALES") ? SALES_READ : READ);
-        if (role.equals("ADMIN")) result.addAll(Set.of("users.invite", "users.read", "users.manage"));
+        if (List.of("OWNER", "ADMIN").contains(role)) result.addAll(Set.of("users.invite", "users.read", "users.manage"));
         if (requireVerification && !Boolean.TRUE.equals(request.getAttribute("almach.emailVerified"))) return result;
         switch (role) {
-            case "ADMIN" -> {
+            case "OWNER", "ADMIN" -> {
                 result.addAll(FINANCE);
                 result.addAll(SALES);
                 result.addAll(ADMIN);
@@ -150,18 +161,18 @@ public class Scope {
         return List.of("OWNER", "ADMIN").contains(context.membershipRole());
     }
 
-    public UUID requestedCompany() {
-        String value = request.getHeader("X-Company-Id");
-        String query = request.getParameter("companyId");
+    public UUID requestedWorkspace() {
+        String value = request.getHeader("X-Workspace-Id");
+        String query = request.getParameter("workspaceId");
         if (value != null && query != null && !value.equals(query)) throw ApiError.bad("Empresas divergentes.");
         return value == null && query == null ? null : uuid(value == null ? query : value);
     }
 
-    public void validateCompany(Context context, UUID candidate) {
-        if (candidate != null && !candidate.equals(context.companyId())) throw ApiError.forbidden();
+    public void validateWorkspace(Context context, UUID candidate) {
+        if (candidate != null && !candidate.equals(context.workspaceId())) throw ApiError.forbidden();
     }
 
-    public record Context(UUID tenant, UUID owner, UUID userId, UUID companyId,
-                          String companyRole, String membershipRole) {
+    public record Context(UUID tenant, UUID owner, UUID userId, UUID workspaceId,
+                          String workspaceRole, String membershipRole) {
     }
 }

@@ -18,7 +18,7 @@ class FinanceService {
     static final String FEATURE = "FINANCIAL_CORE";
     private static final String BALANCE = """
             r.*, coalesce((select sum(m.amount_signed) from financial_movements m
-            where m.tenant=r.tenant and m.company_id=r.company_id and m.financial_account_id=r.id),0) as balance
+            where m.tenant=r.tenant and m.workspace_id=r.workspace_id and m.financial_account_id=r.id),0) as balance
             """;
 
     private static final String ENTRY_VIEW = """
@@ -28,12 +28,12 @@ class FinanceService {
 
     private final Scope scope;
     private final SqlStore store;
-    private final CompanyRecords records;
+    private final WorkspaceRecords records;
     private final Ledger ledger;
     private final Audit audit;
     private final Idempotency idempotency;
 
-    FinanceService(Scope scope, SqlStore store, CompanyRecords records, Ledger ledger, Audit audit, Idempotency idempotency) {
+    FinanceService(Scope scope, SqlStore store, WorkspaceRecords records, Ledger ledger, Audit audit, Idempotency idempotency) {
         this.scope = scope;
         this.store = store;
         this.records = records;
@@ -47,8 +47,8 @@ class FinanceService {
     }
 
     @Transactional(readOnly = true)
-    Object list(String resource, CompanyRecords.Filter filter) {
-        var context = scope.company("financial.read", FEATURE);
+    Object list(String resource, WorkspaceRecords.Filter filter) {
+        var context = scope.workspace("financial.read", FEATURE);
         return switch (resource) {
             case "financial-accounts" -> records.list(context, filter, ACCOUNTS, BALANCE, "name", "opening_date");
             case "financial-categories", "categories" -> records.list(context, filter, CATEGORIES, "r.*", "name", null);
@@ -62,29 +62,29 @@ class FinanceService {
 
     @Transactional(readOnly = true)
     Map<String, Object> get(String resource, UUID id) {
-        var context = scope.company("financial.read", FEATURE);
+        var context = scope.workspace("financial.read", FEATURE);
         return switch (resource) {
             case "financial-accounts" -> {
                 var account = accountView(context, id);
                 account.put("movements", store.rows("""
                         select m.*,t.description,t.effective_date from financial_movements m join financial_transactions t on t.id=m.transaction_id
-                        where m.tenant=? and m.company_id=? and m.financial_account_id=? order by m.posted_at desc,m.id limit 50
-                        """, context.tenant(), context.companyId(), id));
+                        where m.tenant=? and m.workspace_id=? and m.financial_account_id=? order by m.posted_at desc,m.id limit 50
+                        """, context.tenant(), context.workspaceId(), id));
                 yield account;
             }
             case "financial-categories", "categories" -> records.find(CATEGORIES, context, id, false);
             case "transactions" -> {
-                var entry = store.require("select " + ENTRY_VIEW + " from financial_transactions r where r.tenant=? and r.company_id=? and r.id=?",
-                        context.tenant(), context.companyId(), id);
+                var entry = store.require("select " + ENTRY_VIEW + " from financial_transactions r where r.tenant=? and r.workspace_id=? and r.id=?",
+                        context.tenant(), context.workspaceId(), id);
                 entry.put("movements", store.rows("""
                         select m.*,a.name as account_name from financial_movements m join financial_accounts a on a.id=m.financial_account_id
-                        where m.tenant=? and m.company_id=? and m.transaction_id=? order by m.id
-                        """, context.tenant(), context.companyId(), id));
+                        where m.tenant=? and m.workspace_id=? and m.transaction_id=? order by m.id
+                        """, context.tenant(), context.workspaceId(), id));
                 entry.put("audit", store.rows("""
                         select a.id,a.action,a.created_at,u.full_name as actor_name from audit_logs a left join users u on u.id=a.actor_user_id
-                        where a.tenant=? and a.company_id=? and a.entity_type='TRANSACTION' and a.entity_id=?
+                        where a.tenant=? and a.workspace_id=? and a.entity_type='TRANSACTION' and a.entity_id=?
                         order by a.created_at desc,a.id limit 50
-                        """, context.tenant(), context.companyId(), id));
+                        """, context.tenant(), context.workspaceId(), id));
                 yield entry;
             }
             case "transfers" -> records.find("transfers", context, id, false);
@@ -93,8 +93,8 @@ class FinanceService {
     }
 
     Map<String, Object> createAccount(FinanceRequests.Account input) {
-        var context = scope.company("financial.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("financial.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         LocalDate date = input.openingDate() == null ? LocalDate.now(records.timezone(context)) : input.openingDate();
         ledger.checkDate(context, date);
         BigDecimal amount = input.initialBalance() == null ? BigDecimal.ZERO : Money.signed(input.initialBalance());
@@ -111,20 +111,20 @@ class FinanceService {
     }
 
     Map<String, Object> patchAccount(UUID id, FinanceRequests.AccountPatch input) {
-        var context = scope.company("financial.write", FEATURE);
+        var context = scope.workspace("financial.write", FEATURE);
         records.find(ACCOUNTS, context, id, true);
         requireNonBlank(input.name(), "Nome obrigatório.");
         store.update("""
                 update financial_accounts set name=coalesce(?,name),type=coalesce(?,type),institution=coalesce(?,institution),status=coalesce(?,status),updated_at=now()
-                where tenant=? and company_id=? and id=?
-                """, input.name(), input.type(), input.institution(), input.status(), context.tenant(), context.companyId(), id);
+                where tenant=? and workspace_id=? and id=?
+                """, input.name(), input.type(), input.institution(), input.status(), context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "FINANCIAL_ACCOUNT", id);
         return accountView(context, id);
     }
 
     Map<String, Object> createCategory(FinanceRequests.Category input) {
-        var context = scope.company("financial.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("financial.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         ledger.checkCategory(context, input.parentId(), input.kind());
         var category = store.insert(CATEGORIES, context, "name", input.name().strip(), "kind", input.kind(),
                 "parent_id", input.parentId());
@@ -133,8 +133,8 @@ class FinanceService {
     }
 
     Map<String, Object> patchCategory(UUID id, FinanceRequests.CategoryPatch input) {
-        var context = scope.company("financial.write", FEATURE);
-        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", context.companyId() + ":categories");
+        var context = scope.workspace("financial.write", FEATURE);
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", context.workspaceId() + ":categories");
         var category = records.find(CATEGORIES, context, id, true);
         requireNonBlank(input.name(), "Nome obrigatório.");
         String kind = (String) category.get("kind");
@@ -143,25 +143,25 @@ class FinanceService {
         ledger.checkCategory(context, input.parentId(), kind);
         if (input.parentId() != null && store.row("""
                 with recursive ancestors(id,parent_id) as (
-                    select id,parent_id from financial_categories where tenant=? and company_id=? and id=?
+                    select id,parent_id from financial_categories where tenant=? and workspace_id=? and id=?
                     union select c.id,c.parent_id from financial_categories c join ancestors a on c.id=a.parent_id
                 ) select id from ancestors where id=?
-                """, context.tenant(), context.companyId(), input.parentId(), id) != null) {
+                """, context.tenant(), context.workspaceId(), input.parentId(), id) != null) {
             throw ApiError.invalid("A categoria pai criaria um ciclo.");
         }
         var result = store.require("""
                 update financial_categories set name=coalesce(?,name),parent_id=coalesce(?,parent_id),
                     status=coalesce(?,status),updated_at=now()
-                where tenant=? and company_id=? and id=? returning *
-                """, input.name(), input.parentId(), input.status(), context.tenant(), context.companyId(), id);
+                where tenant=? and workspace_id=? and id=? returning *
+                """, input.name(), input.parentId(), input.status(), context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "FINANCIAL_CATEGORY", id);
         return result;
     }
 
     Map<String, Object> createEntry(FinanceRequests.Entry input, String key) {
         String status = input.status() == null ? "SCHEDULED" : input.status();
-        var context = scope.company(status.equals("CONFIRMED") ? "transactions.confirm" : "financial.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace(status.equals("CONFIRMED") ? "transactions.confirm" : "financial.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         return idempotency.apply(context, "transaction:create", key, input, () -> createEntry(context, input, status));
     }
 
@@ -186,7 +186,7 @@ class FinanceService {
     }
 
     Map<String, Object> patchEntry(UUID id, FinanceRequests.EntryPatch input) {
-        var context = scope.company("financial.write", FEATURE);
+        var context = scope.workspace("financial.write", FEATURE);
         var entry = records.find(ENTRIES, context, id, true);
         requirePending(entry);
         if ("SCHEDULED".equals(entry.get("status")) && "DRAFT".equals(input.status())) {
@@ -200,10 +200,10 @@ class FinanceService {
         var updated = store.require("""
                         update financial_transactions set financial_account_id=?,effective_date=?,category_id=coalesce(?,category_id),
                             description=coalesce(?,description),amount=coalesce(?,amount),status=coalesce(?,status),updated_at=now()
-                        where tenant=? and company_id=? and id=? returning *
+                        where tenant=? and workspace_id=? and id=? returning *
                         """, account, date, input.categoryId(), input.description(),
                 input.amount() == null ? null : Money.amount(input.amount(), false), input.status(),
-                context.tenant(), context.companyId(), id);
+                context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "TRANSACTION", id);
         return updated;
     }
@@ -215,7 +215,7 @@ class FinanceService {
             case "cancel" -> "financial.write";
             default -> throw ApiError.missing();
         };
-        var context = scope.company(permission, FEATURE);
+        var context = scope.workspace(permission, FEATURE);
         return idempotency.apply(context, "transaction:" + action + ":" + id, key, input, () -> {
             if (action.equals("reverse")) return ledger.reverse(context, id, input, false);
             var entry = records.find(ENTRIES, context, id, true);
@@ -233,16 +233,16 @@ class FinanceService {
                         ledger.postingDate(context, date), kind);
                 next = "CONFIRMED";
             }
-            var result = store.require("update financial_transactions set status=?,updated_at=now() where tenant=? and company_id=? and id=? returning *",
-                    next, context.tenant(), context.companyId(), id);
+            var result = store.require("update financial_transactions set status=?,updated_at=now() where tenant=? and workspace_id=? and id=? returning *",
+                    next, context.tenant(), context.workspaceId(), id);
             audit.record(context, action.toUpperCase(java.util.Locale.ROOT), "TRANSACTION", id);
             return result;
         });
     }
 
     Map<String, Object> transfer(FinanceRequests.Transfer input, String key) {
-        var context = scope.company("transfers.create", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("transfers.create", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         return idempotency.apply(context, "transfer:create", key, input, () -> {
             UUID origin = input.sourceAccountId();
             UUID destination = input.destinationAccountId();
@@ -268,8 +268,8 @@ class FinanceService {
     }
 
     private Map<String, Object> accountView(Scope.Context context, UUID id) {
-        return store.require("select " + BALANCE + " from financial_accounts r where r.tenant=? and r.company_id=? and r.id=?",
-                context.tenant(), context.companyId(), id);
+        return store.require("select " + BALANCE + " from financial_accounts r where r.tenant=? and r.workspace_id=? and r.id=?",
+                context.tenant(), context.workspaceId(), id);
     }
 
     private void requirePending(Map<String, Object> entry) {

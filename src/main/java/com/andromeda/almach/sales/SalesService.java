@@ -16,10 +16,10 @@ class SalesService {
     private static final String SALES = "sales";
     private final Scope scope;
     private final SqlStore store;
-    private final CompanyRecords records;
+    private final WorkspaceRecords records;
     private final Idempotency idempotency;
     private final Audit audit;
-    SalesService(Scope scope, SqlStore store, CompanyRecords records, Idempotency idempotency, Audit audit) {
+    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit) {
         this.scope = scope;
         this.store = store;
         this.records = records;
@@ -28,13 +28,13 @@ class SalesService {
     }
 
     @Transactional(readOnly = true)
-    Object list(String resource, CompanyRecords.Filter filter) {
+    Object list(String resource, WorkspaceRecords.Filter filter) {
         return switch (resource) {
             case "customers" ->
-                    records.list(scope.company("customer.read", FEATURE), filter, "customers", "r.*", "name", null);
+                    records.list(scope.workspace("customer.read", FEATURE), filter, "customers", "r.*", "name", null);
             case "catalog-items" ->
-                    records.list(scope.company("catalog.read", FEATURE), filter, "catalog_items", "r.*", "name", null);
-            case SALES -> records.list(scope.company("sales.read", FEATURE), filter, SALES,
+                    records.list(scope.workspace("catalog.read", FEATURE), filter, "catalog_items", "r.*", "name", null);
+            case SALES -> records.list(scope.workspace("sales.read", FEATURE), filter, SALES,
                     "r.*, (select c.name from customers c where c.id=r.customer_id) as customer_name", "sale_number", "sale_date");
             default -> throw ApiError.missing();
         };
@@ -43,10 +43,10 @@ class SalesService {
     @Transactional(readOnly = true)
     Object get(String resource, UUID id) {
         return switch (resource) {
-            case "customers" -> customerDetail(scope.company("customer.read", FEATURE), id);
-            case "catalog-items" -> records.find("catalog_items", scope.company("catalog.read", FEATURE), id, false);
+            case "customers" -> customerDetail(scope.workspace("customer.read", FEATURE), id);
+            case "catalog-items" -> records.find("catalog_items", scope.workspace("catalog.read", FEATURE), id, false);
             case SALES -> {
-                var context = scope.company("sales.read", FEATURE);
+                var context = scope.workspace("sales.read", FEATURE);
                 yield detail(context, records.find(SALES, context, id, false));
             }
             default -> throw ApiError.missing();
@@ -54,8 +54,8 @@ class SalesService {
     }
 
     Map<String, Object> customer(UUID id, SalesController.Customer input) {
-        var context = scope.company("customer.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("customer.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         String document = normalizeDocument(input.documentNumber());
         String type = input.documentType() == null && document != null
                 ? (document.length() == 11 ? "CPF" : "CNPJ") : input.documentType();
@@ -68,17 +68,17 @@ class SalesService {
             row = store.require("""
                             update customers set name=?,document_type=?,document_number=?,email=?,phone=?,address=?,
                                 status=coalesce(?,status),updated_at=now()
-                            where tenant=? and company_id=? and id=? returning *
+                            where tenant=? and workspace_id=? and id=? returning *
                             """, input.name().strip(), type, document, email, input.phone(), input.address(), input.status(),
-                    context.tenant(), context.companyId(), id);
+                    context.tenant(), context.workspaceId(), id);
         }
         audit.record(context, id == null ? "CREATE" : "UPDATE", "CUSTOMER", (UUID) row.get("id"));
         return row;
     }
 
     Map<String, Object> catalog(UUID id, SalesController.Catalog input) {
-        var context = scope.company("catalog.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("catalog.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         BigDecimal price = Money.unit(input.basePrice());
         String sku = input.sku() == null || input.sku().isBlank() ? null : input.sku().strip();
         String unit = input.unit() == null || input.unit().isBlank() ? "UN" : input.unit().strip();
@@ -89,16 +89,16 @@ class SalesService {
         } else {
             row = store.require("""
                     update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),updated_at=now()
-                    where tenant=? and company_id=? and id=? returning *
-                    """, input.name().strip(), input.kind(), sku, unit, price, input.status(), context.tenant(), context.companyId(), id);
+                    where tenant=? and workspace_id=? and id=? returning *
+                    """, input.name().strip(), input.kind(), sku, unit, price, input.status(), context.tenant(), context.workspaceId(), id);
         }
         audit.record(context, id == null ? "CREATE" : "UPDATE", "CATALOG_ITEM", (UUID) row.get("id"));
         return row;
     }
 
     Map<String, Object> sale(UUID id, SalesController.Sale input) {
-        var context = scope.company("sales.write", FEATURE);
-        scope.validateCompany(context, input.companyId());
+        var context = scope.workspace("sales.write", FEATURE);
+        scope.validateWorkspace(context, input.workspaceId());
         if (input.firstDueDate().getYear() < 1900 || input.firstDueDate().getYear() > 2200)
             throw ApiError.bad("Vencimento inválido.");
         if (id != null) {
@@ -132,10 +132,10 @@ class SalesService {
             sale = store.require("""
                             update sales set customer_id=?,subtotal=?,discount_total=?,tax_total=?,total=?,installment_count=?,
                                 first_due_date=?,interval_days=?,version=version+1,updated_at=now()
-                            where tenant=? and company_id=? and id=? and version=? returning *
+                            where tenant=? and workspace_id=? and id=? and version=? returning *
                             """, input.customerId(), subtotal, discounts, taxes, total, input.installmentCount(), input.firstDueDate(), interval,
-                    context.tenant(), context.companyId(), id, input.version());
-            store.update("delete from sale_items where tenant=? and company_id=? and sale_id=?", context.tenant(), context.companyId(), id);
+                    context.tenant(), context.workspaceId(), id, input.version());
+            store.update("delete from sale_items where tenant=? and workspace_id=? and sale_id=?", context.tenant(), context.workspaceId(), id);
             audit.record(context, "UPDATE", "SALE", id);
         }
         for (Item item : items) {
@@ -147,7 +147,7 @@ class SalesService {
     }
 
     Map<String, Object> command(UUID id, String action, SalesController.Command input, String key) {
-        var context = scope.company(action.equals("confirm") ? "sales.confirm" : "sales.cancel", FEATURE);
+        var context = scope.workspace(action.equals("confirm") ? "sales.confirm" : "sales.cancel", FEATURE);
         return idempotency.apply(context, "sale:" + id + ":" + action, key, input, () -> {
             var sale = records.find(SALES, context, id, true);
             checkVersion(sale, input == null ? null : input.version());
@@ -177,29 +177,29 @@ class SalesService {
         audit.record(context, "CONFIRM", "SALE", id);
         return detail(context, store.require("""
                 update sales set status='CONFIRMED',confirmed_at=now(),version=version+1,updated_at=now()
-                where tenant=? and company_id=? and id=? returning *
-                """, context.tenant(), context.companyId(), id));
+                where tenant=? and workspace_id=? and id=? returning *
+                """, context.tenant(), context.workspaceId(), id));
     }
 
     private Map<String, Object> cancel(Scope.Context context, Map<String, Object> sale, UUID id) {
         if (!List.of("DRAFT", "CONFIRMED").contains(sale.get("status")))
             throw ApiError.conflict("A venda já foi cancelada.");
         var receivables = store.rows("""
-                select id,original_amount,outstanding_amount from receivables where tenant=? and company_id=? and sale_id=?
+                select id,original_amount,outstanding_amount from receivables where tenant=? and workspace_id=? and sale_id=?
                 order by id for update
-                """, context.tenant(), context.companyId(), id);
+                """, context.tenant(), context.workspaceId(), id);
         if (receivables.stream().anyMatch(row -> SqlStore.decimal(row, "outstandingAmount").compareTo(SqlStore.decimal(row, "originalAmount")) != 0)) {
             throw ApiError.conflict("Estorne todas as baixas das parcelas antes de cancelar a venda.");
         }
         store.update("""
                 update receivables set status='CANCELED',outstanding_amount=0,updated_at=now()
-                where tenant=? and company_id=? and sale_id=?
-                """, context.tenant(), context.companyId(), id);
+                where tenant=? and workspace_id=? and sale_id=?
+                """, context.tenant(), context.workspaceId(), id);
         audit.record(context, "CANCEL", "SALE", id);
         return detail(context, store.require("""
                 update sales set status='CANCELED',version=version+1,updated_at=now()
-                where tenant=? and company_id=? and id=? returning *
-                """, context.tenant(), context.companyId(), id));
+                where tenant=? and workspace_id=? and id=? returning *
+                """, context.tenant(), context.workspaceId(), id));
     }
 
     private Item item(Scope.Context context, SalesController.Item item) {
@@ -224,34 +224,34 @@ class SalesService {
         var customer = records.find("customers", context, id, false);
         customer.put("sales", store.rows("""
                 select id,sale_number,sale_date,status,total,currency from sales
-                where tenant=? and company_id=? and customer_id=? order by sale_date desc,id desc limit 20
-                """, context.tenant(), context.companyId(), id));
+                where tenant=? and workspace_id=? and customer_id=? order by sale_date desc,id desc limit 20
+                """, context.tenant(), context.workspaceId(), id));
         if (scope.permissions(context).contains("financial.read") && scope.features(context).contains("FINANCIAL_CORE")) {
             customer.put("receivables", store.rows("""
                     select id,description,original_amount,outstanding_amount,due_date,status from receivables
-                    where tenant=? and company_id=? and customer_id=? order by due_date desc,id desc limit 20
-                    """, context.tenant(), context.companyId(), id));
+                    where tenant=? and workspace_id=? and customer_id=? order by due_date desc,id desc limit 20
+                    """, context.tenant(), context.workspaceId(), id));
         }
         return customer;
     }
 
     private Map<String, Object> detail(Scope.Context context, Map<String, Object> sale) {
         Object id = sale.get("id");
-        sale.put("customerName", store.scalar("select name from customers where tenant=? and company_id=? and id=?",
-                String.class, context.tenant(), context.companyId(), sale.get("customerId")));
+        sale.put("customerName", store.scalar("select name from customers where tenant=? and workspace_id=? and id=?",
+                String.class, context.tenant(), context.workspaceId(), sale.get("customerId")));
         sale.put("items", store.rows("""
-                select *,description_snapshot as description from sale_items where tenant=? and company_id=? and sale_id=? order by id
-                """, context.tenant(), context.companyId(), id));
+                select *,description_snapshot as description from sale_items where tenant=? and workspace_id=? and sale_id=? order by id
+                """, context.tenant(), context.workspaceId(), id));
         sale.put("installments", store.rows("""
                 select i.*,r.status,r.outstanding_amount from sale_installments i join receivables r on r.id=i.receivable_id
-                where i.tenant=? and i.company_id=? and i.sale_id=? order by i.sequence
-                """, context.tenant(), context.companyId(), id));
+                where i.tenant=? and i.workspace_id=? and i.sale_id=? order by i.sequence
+                """, context.tenant(), context.workspaceId(), id));
         if (scope.permissions(context).contains("financial.read") && scope.features(context).contains("FINANCIAL_CORE")) {
             sale.put("payments", store.rows("""
                     select p.id,p.amount,p.paid_at,p.status,p.financial_account_id,p.receivable_id,r.installment_number
                     from payments p join receivables r on r.id=p.receivable_id
-                    where p.tenant=? and p.company_id=? and r.sale_id=? order by p.paid_at desc,p.id limit 50
-                    """, context.tenant(), context.companyId(), id));
+                    where p.tenant=? and p.workspace_id=? and r.sale_id=? order by p.paid_at desc,p.id limit 50
+                    """, context.tenant(), context.workspaceId(), id));
         }
         return sale;
     }
@@ -264,11 +264,11 @@ class SalesService {
 
     private String nextNumber(Scope.Context context, int year) {
         String prefix = year + "-";
-        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", context.companyId() + ":sale:" + year);
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", context.workspaceId() + ":sale:" + year);
         long sequence = store.scalar("""
                 select coalesce(max(split_part(sale_number,'-',2)::bigint),0)+1
-                from sales where tenant=? and company_id=? and sale_number like ?
-                """, Long.class, context.tenant(), context.companyId(), prefix + "%");
+                from sales where tenant=? and workspace_id=? and sale_number like ?
+                """, Long.class, context.tenant(), context.workspaceId(), prefix + "%");
         return prefix + String.format(Locale.ROOT, "%06d", sequence);
     }
 

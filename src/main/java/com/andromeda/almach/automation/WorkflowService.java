@@ -36,30 +36,30 @@ class WorkflowService {
     }
 
     List<View> list() {
-        var c = scope.company("workflows.read", "WORKFLOWS");
-        return scoped("select " + COLUMNS + " from workflows where tenant=:tenant and company_id=:company order by created_at desc,id limit 100", c)
+        var c = scope.workspace("workflows.read", "WORKFLOWS");
+        return scoped("select " + COLUMNS + " from workflows where tenant=:tenant and workspace_id=:workspace order by created_at desc,id limit 100", c)
                 .query((r, i) -> new View(r.getObject("id", UUID.class), r.getString("name"), r.getString("status"),
                         r.getObject("published_version", Integer.class), graph(r.getString("definition")), r.getInt("revision"),
                         r.getObject("updated_at", OffsetDateTime.class))).list();
     }
 
     View get(UUID id) {
-        return load(scope.company("workflows.read", "WORKFLOWS"), id, false);
+        return load(scope.workspace("workflows.read", "WORKFLOWS"), id, false);
     }
 
     View create(Input input) {
-        var c = scope.company("workflows.write", "WORKFLOWS");
+        var c = scope.workspace("workflows.write", "WORKFLOWS");
         input.definition.plan(false);
         var id = scoped("""
-                insert into workflows(tenant,tenant_owner,company_id,name,definition_json)
-                values(:tenant,:owner,:company,:name,cast(:definition as jsonb)) returning id
+                insert into workflows(tenant,tenant_owner,workspace_id,name,definition_json)
+                values(:tenant,:owner,:workspace,:name,cast(:definition as jsonb)) returning id
                 """, c).param("owner", c.owner()).param("name", input.name.strip()).param("definition", json.writeValueAsString(input.definition))
                 .query(UUID.class).single();
         return load(c, id, false);
     }
 
     View update(UUID id, Input input) {
-        var c = scope.company("workflows.write", "WORKFLOWS");
+        var c = scope.workspace("workflows.write", "WORKFLOWS");
         var current = load(c, id, true);
         if (input.revision != null && input.revision != current.revision) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "O fluxo mudou. Recarregue antes de salvar.");
@@ -67,75 +67,75 @@ class WorkflowService {
         input.definition.plan(false);
         scoped("""
                 update workflows set name=:name,definition_json=cast(:definition as jsonb),revision=revision+1,updated_at=now()
-                where tenant=:tenant and company_id=:company and id=:id
+                where tenant=:tenant and workspace_id=:workspace and id=:id
                 """, c).param("id", id).param("name", input.name.strip()).param("definition", json.writeValueAsString(input.definition)).update();
         return load(c, id, false);
     }
 
     View publish(UUID id) {
-        var c = scope.company("workflows.publish", "WORKFLOWS");
+        var c = scope.workspace("workflows.publish", "WORKFLOWS");
         var current = load(c, id, true);
         current.definition.plan(true);
         int version = current.publishedVersion == null ? 1 : current.publishedVersion + 1;
         scoped("""
-                insert into workflow_versions(tenant,tenant_owner,company_id,workflow_id,version_number,definition_json)
-                values(:tenant,:owner,:company,:id,:version,cast(:definition as jsonb))
+                insert into workflow_versions(tenant,tenant_owner,workspace_id,workflow_id,version_number,definition_json)
+                values(:tenant,:owner,:workspace,:id,:version,cast(:definition as jsonb))
                 """, c).param("owner", c.owner()).param("id", id).param("version", version)
                 .param("definition", json.writeValueAsString(current.definition)).update();
         scoped("""
                 update workflows set status='PUBLISHED',published_version=:version,revision=revision+1,updated_at=now()
-                where tenant=:tenant and company_id=:company and id=:id
+                where tenant=:tenant and workspace_id=:workspace and id=:id
                 """, c).param("version", version).param("id", id).update();
         audit(c, id, "PUBLISH", version);
         return load(c, id, false);
     }
 
     View pause(UUID id) {
-        var c = scope.company("workflows.publish", "WORKFLOWS");
+        var c = scope.workspace("workflows.publish", "WORKFLOWS");
         var current = load(c, id, true);
         if (!current.status.equals("PUBLISHED"))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "O fluxo não está publicado.");
         scoped("""
                 update workflows set status='PAUSED',revision=revision+1,updated_at=now()
-                where tenant=:tenant and company_id=:company and id=:id
+                where tenant=:tenant and workspace_id=:workspace and id=:id
                 """, c).param("id", id).update();
         audit(c, id, "PAUSE", current.publishedVersion);
         return load(c, id, false);
     }
 
     List<Run> runs(UUID id) {
-        var c = scope.company("workflows.read", "WORKFLOWS");
+        var c = scope.workspace("workflows.read", "WORKFLOWS");
         load(c, id, false);
         return scoped("""
                 select r.id,v.version_number,r.status,r.trigger_kind,r.source_id,r.started_at,r.finished_at,r.error_code,r.attempts
                 from workflow_runs r join workflow_versions v on v.id=r.workflow_version_id
-                where r.tenant=:tenant and r.company_id=:company and v.workflow_id=:id order by r.started_at desc,r.id desc limit 100
+                where r.tenant=:tenant and r.workspace_id=:workspace and v.workflow_id=:id order by r.started_at desc,r.id desc limit 100
                 """, c).param("id", id).query((r, i) -> new Run(r.getObject(1, UUID.class), r.getInt(2), r.getString(3), r.getString(4),
                 r.getObject(5, UUID.class), r.getObject(6, OffsetDateTime.class), r.getObject(7, OffsetDateTime.class),
                 r.getString(8), r.getInt(9))).list();
     }
 
     List<Notice> notifications() {
-        var c = scope.company(null, null);
+        var c = scope.workspace(null, null);
         return scoped("""
                 select id,type,payload_json::text,created_at,read_at from notification_events
-                where tenant=:tenant and user_id=:user and payload_json->>'companyId'=cast(:company as text)
+                where tenant=:tenant and user_id=:user and payload_json->>'workspaceId'=cast(:workspace as text)
                 order by created_at desc,id desc limit 100
                 """, c).param("user", c.userId()).query((r, i) -> new Notice(r.getObject(1, UUID.class), r.getString(2), json.readTree(r.getString(3)),
                 r.getObject(4, OffsetDateTime.class), r.getObject(5, OffsetDateTime.class))).list();
     }
 
     void readNotice(UUID id) {
-        var c = scope.company(null, null);
+        var c = scope.workspace(null, null);
         int count = scoped("""
                 update notification_events set read_at=coalesce(read_at,now()),status='READ',updated_at=now()
-                where tenant=:tenant and user_id=:user and payload_json->>'companyId'=cast(:company as text) and id=:id
+                where tenant=:tenant and user_id=:user and payload_json->>'workspaceId'=cast(:workspace as text) and id=:id
                 """, c).param("user", c.userId()).param("id", id).update();
         if (count == 0) throw missing();
     }
 
     private View load(Scope.Context c, UUID id, boolean lock) {
-        return scoped("select " + COLUMNS + " from workflows where tenant=:tenant and company_id=:company and id=:id" + (lock ? " for update" : ""), c)
+        return scoped("select " + COLUMNS + " from workflows where tenant=:tenant and workspace_id=:workspace and id=:id" + (lock ? " for update" : ""), c)
                 .param("id", id).query((r, i) -> new View(r.getObject("id", UUID.class), r.getString("name"), r.getString("status"),
                         r.getObject("published_version", Integer.class), graph(r.getString("definition")), r.getInt("revision"),
                         r.getObject("updated_at", OffsetDateTime.class))).optional().orElseThrow(WorkflowService::missing);
@@ -143,13 +143,13 @@ class WorkflowService {
 
     private void audit(Scope.Context c, UUID id, String action, int version) {
         scoped("""
-                insert into audit_logs(tenant,tenant_owner,company_id,actor_user_id,action,entity_type,entity_id,after_json)
-                values(:tenant,:owner,:company,:user,:action,'workflows',:id,jsonb_build_object('version',cast(:version as int)))
+                insert into audit_logs(tenant,tenant_owner,workspace_id,actor_user_id,action,entity_type,entity_id,after_json)
+                values(:tenant,:owner,:workspace,:user,:action,'workflows',:id,jsonb_build_object('version',cast(:version as int)))
                 """, c).param("owner", c.owner()).param("user", c.userId()).param("action", action).param("id", id).param("version", version).update();
     }
 
     private JdbcClient.StatementSpec scoped(String sql, Scope.Context c) {
-        return jdbc.sql(sql).param("tenant", c.tenant()).param("company", c.companyId());
+        return jdbc.sql(sql).param("tenant", c.tenant()).param("workspace", c.workspaceId());
     }
 
     private WorkflowGraph graph(String definition) {

@@ -102,7 +102,7 @@ class PlatformController {
     record AccountInput(@NotNull @Pattern(regexp = "ACTIVE|SUSPENDED") String status) {
     }
 
-    record FeatureInput(@NotNull Boolean enabled, @Min(1) @Max(10000) Integer companyLimit,
+    record FeatureInput(@NotNull Boolean enabled, @Min(1) @Max(10000) Integer workspaceLimit,
                         @Min(1) @Max(100000) Integer seatLimit) {
     }
 }
@@ -272,11 +272,11 @@ class PlatformConsole {
         var actor = access.require(grant);
         var account = store.require("select tenant_owner from accounts where id=? and plan_code<>'PLATFORM' and status<>'CLOSED'", id);
         var feature = store.require("select id from almach_feature_catalog() where feature_key=?", key);
-        if ((input.companyLimit() != null || input.seatLimit() != null) && !key.equals("MULTI_COMPANY")) {
+        if ((input.workspaceLimit() != null || input.seatLimit() != null) && !key.equals("MULTI_WORKSPACE")) {
             throw ApiError.bad("Limites de empresas e usuários pertencem ao recurso Múltiplas empresas.");
         }
         Map<String, Integer> limits = new LinkedHashMap<>();
-        if (input.companyLimit() != null) limits.put("maxCompanies", input.companyLimit());
+        if (input.workspaceLimit() != null) limits.put("maxWorkspaces", input.workspaceLimit());
         if (input.seatLimit() != null) limits.put("maxSeats", input.seatLimit());
         store.update("""
                 insert into account_features(tenant,tenant_owner,account_id,feature_id,enabled,limits_json)

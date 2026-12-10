@@ -65,13 +65,13 @@ class WorkflowWorker {
         jdbc.sql("""
                         select set_config('app.tenant_id',:tenant,true),
                                set_config('app.tenant_owner_id',:owner,true),
-                               set_config('app.company_id',:company,true)
+                               set_config('app.workspace_id',:workspace,true)
                         """).param("tenant", target.tenant.toString()).param("owner", target.owner.toString())
-                .param("company", target.company.toString()).query().singleRow();
+                .param("workspace", target.workspace.toString()).query().singleRow();
         var version = sql("""
                 select v.id,w.name,v.definition_json::text,v.published_at
                 from workflows w join workflow_versions v on v.workflow_id=w.id and v.version_number=w.published_version
-                where w.id=:workflow and w.tenant=:tenant and w.company_id=:company and w.status='PUBLISHED'
+                where w.id=:workflow and w.tenant=:tenant and w.workspace_id=:workspace and w.status='PUBLISHED'
                 for update of w skip locked
                 """, target).param("workflow", target.id).query((r, i) -> new Version(r.getObject(1, UUID.class), r.getString(2),
                 json.readValue(r.getString(3), WorkflowGraph.class).plan(true), r.getObject(4, OffsetDateTime.class))).optional();
@@ -83,7 +83,7 @@ class WorkflowWorker {
         if (trigger.kind().equals("PAYABLE_DUE")) {
             candidates = """
                     select p.id,p.id as source_id,p.outstanding_amount as amount,true as is_open
-                    from payables p where p.tenant=:tenant and p.company_id=:company and p.status in ('OPEN','PARTIAL')
+                    from payables p where p.tenant=:tenant and p.workspace_id=:workspace and p.status in ('OPEN','PARTIAL')
                         and p.due_date between :today and :until
                     """;
         } else {
@@ -91,9 +91,9 @@ class WorkflowWorker {
                     select e.id,e.source_id,e.amount,
                        coalesce(case when e.kind='BUDGET_SUBMITTED' then b.status='SUBMITTED' else t.status='CONFIRMED' end,false) as is_open
                     from workflow_source_events e
-                    left join budgets b on e.kind='BUDGET_SUBMITTED' and b.id=e.source_id and b.tenant=e.tenant and b.company_id=e.company_id
-                    left join financial_transactions t on e.kind='EXPENSE_CONFIRMED' and t.id=e.source_id and t.tenant=e.tenant and t.company_id=e.company_id
-                    where e.tenant=:tenant and e.company_id=:company and e.kind=:kind and e.created_at>=:published
+                    left join budgets b on e.kind='BUDGET_SUBMITTED' and b.id=e.source_id and b.tenant=e.tenant and b.workspace_id=e.workspace_id
+                    left join financial_transactions t on e.kind='EXPENSE_CONFIRMED' and t.id=e.source_id and t.tenant=e.tenant and t.workspace_id=e.workspace_id
+                    where e.tenant=:tenant and e.workspace_id=:workspace and e.kind=:kind and e.created_at>=:published
                     """;
         }
         var events = sql("with candidate as (" + candidates + """
@@ -121,21 +121,21 @@ class WorkflowWorker {
             sent += sql("""
                     insert into notification_events(tenant,tenant_owner,user_id,type,payload_json)
                     select :tenant,:owner,uc.user_id,:action,jsonb_build_object(
-                       'companyId',cast(:company as text),'sourceId',cast(:source as text),
-                       'workflowId',cast(:workflow as text),'workflow',cast(:name as text),'trigger',cast(:kind as text))
-                    from users_companies uc
-                    join users u on u.id=uc.user_id and u.tenant=uc.tenant and u.status='ACTIVE'
+                       'workspaceId',upper(replace(cast(:workspace as text),'-','')),'sourceId',upper(replace(cast(:source as text),'-','')),
+                       'workflowId',upper(replace(cast(:workflow as text),'-','')),'workflow',cast(:name as text),'trigger',cast(:kind as text))
+                    from workspace_members uc
+                    join users u on u.id=uc.user_id and u.status='ACTIVE'
                     join accounts_users au on au.user_id=uc.user_id and au.tenant=uc.tenant and au.status='ACTIVE'
-                    where uc.tenant=:tenant and uc.company_id=:company and uc.status='ACTIVE'
-                      and (uc.company_role='ADMIN' or uc.company_role='FINANCE' and :action='NOTIFY_FINANCE')
+                    where uc.tenant=:tenant and uc.workspace_id=:workspace and uc.status='ACTIVE'
+                      and (uc.workspace_role in ('OWNER','ADMIN') or uc.workspace_role='FINANCE' and :action='NOTIFY_FINANCE')
                     """, target).param("owner", target.owner).param("action", action).param("source", event.source)
                     .param("workflow", target.id).param("name", version.name).param("kind", kind).update();
         }
         String state = actions.isEmpty() ? "SKIPPED" : sent == 0 ? "PENDING" : "COMPLETED";
         return sql("""
-                insert into workflow_runs(tenant,tenant_owner,company_id,workflow_version_id,trigger_kind,event_id,source_id,
+                insert into workflow_runs(tenant,tenant_owner,workspace_id,workflow_version_id,trigger_kind,event_id,source_id,
                     status,attempts,error_code,finished_at)
-                values(:tenant,:owner,:company,:version,:kind,:event,:source,:state,1,
+                values(:tenant,:owner,:workspace,:version,:kind,:event,:source,:state,1,
                     case when :state='PENDING' then 'NO_ACTIVE_RECIPIENT' end,
                     case when :state<>'PENDING' then now() end)
                 on conflict(workflow_version_id,event_id) do update set
@@ -149,10 +149,10 @@ class WorkflowWorker {
     }
 
     private JdbcClient.StatementSpec sql(String statement, Target target) {
-        return jdbc.sql(statement).param("tenant", target.tenant).param("company", target.company);
+        return jdbc.sql(statement).param("tenant", target.tenant).param("workspace", target.workspace);
     }
 
-    record Target(UUID id, UUID tenant, UUID owner, UUID company, String timezone) {
+    record Target(UUID id, UUID tenant, UUID owner, UUID workspace, String timezone) {
     }
 
     record Version(UUID id, String name, WorkflowGraph.Plan graph, OffsetDateTime publishedAt) {

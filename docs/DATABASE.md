@@ -137,14 +137,14 @@ estatísticas. Leia PERFORMANCE.
 
 # Escopo e RLS
 
-`tenant` é a conta, `tenant_owner` é a marca e `company_id` é a empresa. Uma
+`tenant` é a conta, `tenant_owner` é a marca e `workspace_id` é o workspace. Uma
 conta tem várias empresas. Uma pessoa tem um registro de usuário por conta,
-um vínculo em `accounts_users` e vínculos específicos em `users_companies`.
+um vínculo em `accounts_users` e vínculos específicos em `workspace_members`.
 Ser administrador em uma empresa não concede acesso a empresas irmãs.
 
 O runtime `hourtech-app` não é dono das tabelas e não possui `BYPASSRLS`.
 Consultas operacionais dependem de `app.tenant_id`, `app.tenant_owner_id` e
-`app.company_id`, configurados com escopo local à transação. Vínculos e
+`app.workspace_id`, configurados com escopo local à transação. Vínculos e
 objetos de negócio usam FKs compostas para impedir referências cruzadas.
 
 A credencial de migrations é separada. Funções específicas de catálogo,
@@ -155,16 +155,16 @@ voltam à credencial e ao escopo operacionais antes de tratar dados de negócio.
 ```mermaid
 erDiagram
     WHITELABELS ||--o{ ACCOUNTS: marca
-    ACCOUNTS ||--o{ COMPANIES: workspaces
+    ACCOUNTS ||--o{ WORKSPACES: workspaces
     ACCOUNTS ||--o{ ACCOUNTS_USERS: membros
     USERS ||--o{ ACCOUNTS_USERS: vinculo
-    USERS ||--o{ USERS_COMPANIES: acesso
-    COMPANIES ||--o{ USERS_COMPANIES: equipe
-    COMPANIES ||--o{ FINANCIAL_TRANSACTIONS: caixa
+    USERS ||--o{ WORKSPACE_MEMBERS: acesso
+    WORKSPACES ||--o{ WORKSPACE_MEMBERS: equipe
+    WORKSPACES ||--o{ FINANCIAL_TRANSACTIONS: caixa
     FINANCIAL_TRANSACTIONS ||--o{ FINANCIAL_MOVEMENTS: movimentos
-    COMPANIES ||--o{ BUDGETS: orcamentos
-    COMPANIES ||--o{ SALES: vendas
-    COMPANIES ||--o{ WORKFLOWS: automacoes
+    WORKSPACES ||--o{ BUDGETS: orcamentos
+    WORKSPACES ||--o{ SALES: vendas
+    WORKSPACES ||--o{ WORKFLOWS: automacoes
 ```
 
 ## 10. Definition of Done
@@ -176,3 +176,5 @@ erDiagram
 - [ ] Queries paginadas e índices justificados; nenhuma alteração destrutiva não autorizada.
 
 Referências: https://docs.spring.io/spring-data/jpa/reference/ ; https://docs.spring.io/spring-boot/how-to/data-initialization.html ; https://www.postgresql.org/docs/current/ ; https://documentation.red-gate.com/fd
+
+A credencial fica em `users`, com e-mail normalizado único. `accounts_users` vincula o usuário a cada conta e `workspace_members` define os papéis por workspace. Os tokens de recuperação e verificação ficam em colunas de `users`, armazenados como hash com expiração. A API usa UUIDv7 em hexadecimal maiúsculo de 32 caracteres. O PostgreSQL usa o tipo nativo `uuid`.

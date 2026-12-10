@@ -48,24 +48,48 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
-    tenant uuid NOT NULL,
-    tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     full_name varchar(160) NOT NULL,
+    display_name varchar(160),
+    legal_name varchar(160),
+    trade_name varchar(160),
+    person_type varchar(16) CHECK (person_type IN ('INDIVIDUAL','LEGAL_ENTITY')),
+    document varchar(50),
+    document_type varchar(30),
+    document_country char(2),
+    birth_date date,
     email varchar(254) NOT NULL,
-    normalized_email varchar(254) NOT NULL,
+    normalized_email varchar(254) NOT NULL UNIQUE CHECK (normalized_email = lower(btrim(email))),
+    phone_number varchar(32),
+    phone_country_code varchar(6),
+    country char(2),
+    state varchar(100),
+    city varchar(120),
+    postal_code varchar(24),
+    street varchar(160),
+    street_number varchar(24),
+    neighborhood varchar(120),
+    address_complement varchar(160),
+    avatar_url varchar(500),
+    locale varchar(16) NOT NULL DEFAULT 'pt-BR',
+    timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo',
+    theme varchar(8) NOT NULL DEFAULT 'system' CHECK (theme IN ('light','dark','system')),
     password_hash varchar(128) NOT NULL,
     email_verified_at timestamptz,
+    password_changed_at timestamptz,
+    password_reset_token_hash varchar(64) UNIQUE,
+    password_reset_expires_at timestamptz,
+    email_verification_token_hash varchar(64) UNIQUE,
+    email_verification_expires_at timestamptz,
     status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'REVOKED')),
     last_login_at timestamptz,
     session_version integer NOT NULL DEFAULT 0,
-    UNIQUE (id, tenant, tenant_owner),
-    FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
-    FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (tenant, normalized_email)
+    CHECK ((document IS NULL) = (document_type IS NULL)),
+    CHECK ((password_reset_token_hash IS NULL) = (password_reset_expires_at IS NULL)),
+    CHECK ((email_verification_token_hash IS NULL) = (email_verification_expires_at IS NULL))
 );
-CREATE TABLE companies (
+CREATE TABLE workspaces (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
@@ -73,18 +97,35 @@ CREATE TABLE companies (
     updated_at timestamptz NOT NULL DEFAULT now(),
     legal_name varchar(160) NOT NULL,
     trade_name varchar(160),
-    document_type varchar(16),
-    document_number varchar(32),
+    description text,
+    person_type varchar(16) CHECK (person_type IN ('INDIVIDUAL','LEGAL_ENTITY')),
+    document_type varchar(30),
+    document varchar(50),
+    document_country char(2),
+    email varchar(254),
+    phone_number varchar(32),
+    phone_country_code varchar(6),
+    website varchar(500),
+    country char(2),
+    state varchar(100),
+    city varchar(120),
+    postal_code varchar(24),
+    street varchar(160),
+    street_number varchar(24),
+    neighborhood varchar(120),
+    address_complement varchar(160),
+    logo_url varchar(500),
+    locale varchar(16) NOT NULL DEFAULT 'pt-BR',
     currency char(3) NOT NULL DEFAULT 'BRL',
     timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo',
-    status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE')),
     is_primary boolean NOT NULL DEFAULT false,
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (tenant, document_number)
+    CHECK ((document IS NULL) = (document_type IS NULL))
 );
-CREATE UNIQUE INDEX companies_primary_uq ON companies(tenant) WHERE is_primary;
+CREATE UNIQUE INDEX workspaces_primary_uq ON workspaces(tenant) WHERE is_primary;
 CREATE TABLE accounts_users (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
@@ -102,27 +143,27 @@ CREATE TABLE accounts_users (
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
     FOREIGN KEY (account_id, tenant, tenant_owner) REFERENCES accounts(id, tenant, tenant_owner),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
+    FOREIGN KEY (user_id) REFERENCES users(id),
     UNIQUE (tenant, user_id)
 );
-CREATE TABLE users_companies (
+CREATE TABLE workspace_members (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     user_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    company_role varchar(32) NOT NULL CHECK (company_role IN ('ADMIN', 'FINANCE', 'SALES', 'VIEWER')),
+    workspace_id uuid NOT NULL,
+    workspace_role varchar(32) NOT NULL CHECK (workspace_role IN ('OWNER', 'ADMIN', 'FINANCE', 'SALES', 'VIEWER')),
     status varchar(32) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'REVOKED')),
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
-    UNIQUE (tenant, user_id, company_id)
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id),
+    UNIQUE (tenant, user_id, workspace_id)
 );
-CREATE INDEX users_companies_company_idx ON users_companies(tenant,company_id,user_id);
+CREATE INDEX workspace_members_workspace_idx ON workspace_members(tenant,workspace_id,user_id);
 CREATE TABLE features (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
@@ -141,7 +182,7 @@ CREATE TABLE features (
 INSERT INTO features (tenant,tenant_owner,feature_key,description)
 SELECT '019aa000-0000-7000-8000-000000000002','019aa000-0000-7000-8000-000000000001',key,description
 FROM (VALUES ('FINANCIAL_CORE','Financeiro'),('BUDGETS','Orçamentos'),('SALES','Vendas'),
- ('ADVANCED_REPORTS','Relatórios'),('WORKFLOWS','Automações'),('MULTI_COMPANY','Múltiplas empresas'),
+ ('ADVANCED_REPORTS','Relatórios'),('WORKFLOWS','Automações'),('MULTI_WORKSPACE','Múltiplas empresas'),
  ('CUSTOM_BRANDING','Identidade visual')) AS definitions(key,description);
 CREATE TABLE account_features (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -166,7 +207,7 @@ CREATE TABLE invitations (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     account_id uuid NOT NULL CHECK (account_id = tenant),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     email varchar(254) NOT NULL,
     role varchar(32) NOT NULL CHECK (role IN ('ADMIN', 'FINANCE', 'SALES', 'VIEWER')),
     token_hash char(64) NOT NULL UNIQUE,
@@ -177,10 +218,10 @@ CREATE TABLE invitations (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (invited_by, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (tenant, invited_by) REFERENCES accounts_users(tenant, user_id)
 );
-CREATE INDEX invitations_company_idx ON invitations(tenant,company_id,email);
+CREATE INDEX invitations_workspace_idx ON invitations(tenant,workspace_id,email);
 CREATE TABLE refresh_sessions (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
@@ -194,43 +235,14 @@ CREATE TABLE refresh_sessions (
     rotated_at timestamptz,
     revoked_at timestamptz,
     user_agent_hash char(64),
+    credential_version integer NOT NULL,
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id)
 );
 CREATE INDEX refresh_sessions_family_idx ON refresh_sessions(tenant,family_id);
 CREATE INDEX refresh_sessions_user_idx ON refresh_sessions(tenant,user_id);
-CREATE TABLE password_reset_tokens (
-    id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
-    tenant uuid NOT NULL,
-    tenant_owner uuid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    user_id uuid NOT NULL,
-    token_hash char(64) NOT NULL UNIQUE,
-    expires_at timestamptz NOT NULL,
-    used_at timestamptz,
-    UNIQUE (id, tenant, tenant_owner),
-    FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
-    FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
-);
-CREATE TABLE email_verification_tokens (
-    id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
-    tenant uuid NOT NULL,
-    tenant_owner uuid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    user_id uuid NOT NULL,
-    token_hash char(64) NOT NULL UNIQUE,
-    expires_at timestamptz NOT NULL,
-    used_at timestamptz,
-    UNIQUE (id, tenant, tenant_owner),
-    FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
-    FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
-);
 CREATE TABLE audit_logs (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
@@ -241,7 +253,7 @@ CREATE TABLE audit_logs (
     action varchar(80) NOT NULL,
     entity_type varchar(80) NOT NULL,
     entity_id uuid,
-    company_id uuid,
+    workspace_id uuid,
     before_json jsonb,
     after_json jsonb,
     ip_hash char(64),
@@ -249,8 +261,7 @@ CREATE TABLE audit_logs (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (actor_user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner)
+    FOREIGN KEY (tenant, actor_user_id) REFERENCES accounts_users(tenant, user_id)
 );
 CREATE TABLE idempotency_keys (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -268,7 +279,7 @@ CREATE TABLE idempotency_keys (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (actor_user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
+    FOREIGN KEY (tenant, actor_user_id) REFERENCES accounts_users(tenant, user_id),
     UNIQUE (tenant, actor_user_id, endpoint, key)
 );
 CREATE UNIQUE INDEX registration_idempotency_uq ON idempotency_keys(tenant_owner,key) WHERE endpoint='REGISTER';
@@ -305,7 +316,7 @@ CREATE TABLE notification_events (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id)
 );
 
 -- Núcleo financeiro
@@ -315,7 +326,7 @@ CREATE TABLE financial_accounts (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     name varchar(160) NOT NULL,
     type varchar(32) NOT NULL CHECK (type IN ('BANK', 'CHECKING', 'SAVINGS', 'CASH', 'WALLET', 'CREDIT', 'CREDIT_CARD', 'INVESTMENT', 'OTHER')),
     currency char(3) NOT NULL DEFAULT 'BRL',
@@ -326,8 +337,8 @@ CREATE TABLE financial_accounts (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner)
 );
 CREATE TABLE financial_categories (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -335,7 +346,7 @@ CREATE TABLE financial_categories (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     parent_id uuid,
     name varchar(120) NOT NULL,
     kind varchar(32) NOT NULL CHECK (kind IN ('INCOME', 'EXPENSE')),
@@ -343,10 +354,10 @@ CREATE TABLE financial_categories (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (parent_id, tenant, tenant_owner, company_id) REFERENCES financial_categories(id, tenant, tenant_owner, company_id),
-    UNIQUE (company_id,kind,name),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (parent_id, tenant, tenant_owner, workspace_id) REFERENCES financial_categories(id, tenant, tenant_owner, workspace_id),
+    UNIQUE (workspace_id,kind,name),
     CHECK (parent_id IS DISTINCT FROM id)
 );
 CREATE TABLE financial_transactions (
@@ -355,7 +366,7 @@ CREATE TABLE financial_transactions (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     category_id uuid,
     financial_account_id uuid,
     type varchar(32) NOT NULL CHECK (type IN ('INCOME', 'EXPENSE', 'TRANSFER', 'ADJUSTMENT')),
@@ -370,11 +381,11 @@ CREATE TABLE financial_transactions (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (category_id, tenant, tenant_owner, company_id) REFERENCES financial_categories(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (financial_account_id, tenant, tenant_owner, company_id) REFERENCES financial_accounts(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (reversed_transaction_id, tenant, tenant_owner, company_id) REFERENCES financial_transactions(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (category_id, tenant, tenant_owner, workspace_id) REFERENCES financial_categories(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (financial_account_id, tenant, tenant_owner, workspace_id) REFERENCES financial_accounts(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (reversed_transaction_id, tenant, tenant_owner, workspace_id) REFERENCES financial_transactions(id, tenant, tenant_owner, workspace_id),
     UNIQUE(reversed_transaction_id)
 );
 CREATE TABLE financial_movements (
@@ -383,7 +394,7 @@ CREATE TABLE financial_movements (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     transaction_id uuid NOT NULL,
     financial_account_id uuid NOT NULL,
     amount_signed numeric(19,4) NOT NULL CHECK (amount_signed <> 0),
@@ -393,10 +404,10 @@ CREATE TABLE financial_movements (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (transaction_id, tenant, tenant_owner, company_id) REFERENCES financial_transactions(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (financial_account_id, tenant, tenant_owner, company_id) REFERENCES financial_accounts(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (transaction_id, tenant, tenant_owner, workspace_id) REFERENCES financial_transactions(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (financial_account_id, tenant, tenant_owner, workspace_id) REFERENCES financial_accounts(id, tenant, tenant_owner, workspace_id),
     UNIQUE(transaction_id, financial_account_id)
 );
 CREATE TABLE transfers (
@@ -405,7 +416,7 @@ CREATE TABLE transfers (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     transaction_id uuid NOT NULL UNIQUE,
     source_account_id uuid NOT NULL,
     destination_account_id uuid NOT NULL,
@@ -415,11 +426,11 @@ CREATE TABLE transfers (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (transaction_id, tenant, tenant_owner, company_id) REFERENCES financial_transactions(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (source_account_id, tenant, tenant_owner, company_id) REFERENCES financial_accounts(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (destination_account_id, tenant, tenant_owner, company_id) REFERENCES financial_accounts(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (transaction_id, tenant, tenant_owner, workspace_id) REFERENCES financial_transactions(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (source_account_id, tenant, tenant_owner, workspace_id) REFERENCES financial_accounts(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (destination_account_id, tenant, tenant_owner, workspace_id) REFERENCES financial_accounts(id, tenant, tenant_owner, workspace_id),
     CHECK (source_account_id <> destination_account_id)
 );
 CREATE TABLE payables (
@@ -428,7 +439,7 @@ CREATE TABLE payables (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     supplier_name varchar(160),
     description varchar(240) NOT NULL,
     original_amount numeric(19,4) NOT NULL CHECK (original_amount > 0),
@@ -439,9 +450,9 @@ CREATE TABLE payables (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (category_id, tenant, tenant_owner, company_id) REFERENCES financial_categories(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (category_id, tenant, tenant_owner, workspace_id) REFERENCES financial_categories(id, tenant, tenant_owner, workspace_id),
     CHECK (outstanding_amount <= original_amount)
 );
 CREATE TABLE receivables (
@@ -450,7 +461,7 @@ CREATE TABLE receivables (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     customer_id uuid,
     sale_id uuid,
     installment_number integer CHECK (installment_number > 0),
@@ -463,9 +474,9 @@ CREATE TABLE receivables (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (category_id, tenant, tenant_owner, company_id) REFERENCES financial_categories(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (category_id, tenant, tenant_owner, workspace_id) REFERENCES financial_categories(id, tenant, tenant_owner, workspace_id),
     CHECK (outstanding_amount <= original_amount),
     UNIQUE (sale_id, installment_number)
 );
@@ -475,7 +486,7 @@ CREATE TABLE payments (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     payable_id uuid,
     receivable_id uuid,
     financial_account_id uuid NOT NULL,
@@ -486,22 +497,22 @@ CREATE TABLE payments (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (payable_id, tenant, tenant_owner, company_id) REFERENCES payables(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (receivable_id, tenant, tenant_owner, company_id) REFERENCES receivables(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (financial_account_id, tenant, tenant_owner, company_id) REFERENCES financial_accounts(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (transaction_id, tenant, tenant_owner, company_id) REFERENCES financial_transactions(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (payable_id, tenant, tenant_owner, workspace_id) REFERENCES payables(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (receivable_id, tenant, tenant_owner, workspace_id) REFERENCES receivables(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (financial_account_id, tenant, tenant_owner, workspace_id) REFERENCES financial_accounts(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (transaction_id, tenant, tenant_owner, workspace_id) REFERENCES financial_transactions(id, tenant, tenant_owner, workspace_id),
     CHECK (num_nonnulls(payable_id,receivable_id)=1)
 );
 
-CREATE INDEX financial_movements_balance_idx ON financial_movements(tenant, company_id, financial_account_id, posted_at) INCLUDE (amount_signed);
-CREATE INDEX financial_movements_period_idx ON financial_movements(tenant, company_id, posted_at);
-CREATE INDEX financial_transactions_period_idx ON financial_transactions(tenant, company_id, effective_date DESC, id);
-CREATE INDEX payables_due_idx ON payables(tenant, company_id, due_date, status);
-CREATE INDEX receivables_due_idx ON receivables(tenant, company_id, due_date, status);
-CREATE INDEX payments_payable_idx ON payments(tenant,company_id,payable_id);
-CREATE INDEX payments_receivable_idx ON payments(tenant,company_id,receivable_id);
+CREATE INDEX financial_movements_balance_idx ON financial_movements(tenant, workspace_id, financial_account_id, posted_at) INCLUDE (amount_signed);
+CREATE INDEX financial_movements_period_idx ON financial_movements(tenant, workspace_id, posted_at);
+CREATE INDEX financial_transactions_period_idx ON financial_transactions(tenant, workspace_id, effective_date DESC, id);
+CREATE INDEX payables_due_idx ON payables(tenant, workspace_id, due_date, status);
+CREATE INDEX receivables_due_idx ON receivables(tenant, workspace_id, due_date, status);
+CREATE INDEX payments_payable_idx ON payments(tenant,workspace_id,payable_id);
+CREATE INDEX payments_receivable_idx ON payments(tenant,workspace_id,receivable_id);
 
 -- Vendas e orçamentos
 CREATE TABLE customers (
@@ -510,7 +521,7 @@ CREATE TABLE customers (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     name varchar(160) NOT NULL,
     document_type varchar(16),
     document_number varchar(32),
@@ -521,9 +532,9 @@ CREATE TABLE customers (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    UNIQUE(company_id,document_number)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    UNIQUE(workspace_id,document_number)
 );
 CREATE TABLE catalog_items (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -531,7 +542,7 @@ CREATE TABLE catalog_items (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     sku varchar(60),
     name varchar(160) NOT NULL,
     kind varchar(32) NOT NULL CHECK (kind IN ('PRODUCT', 'SERVICE')),
@@ -542,9 +553,9 @@ CREATE TABLE catalog_items (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    UNIQUE(company_id,sku)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    UNIQUE(workspace_id,sku)
 );
 CREATE TABLE sales (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -552,7 +563,7 @@ CREATE TABLE sales (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     customer_id uuid NOT NULL,
     sale_number varchar(40) NOT NULL,
     sale_date date NOT NULL,
@@ -570,10 +581,10 @@ CREATE TABLE sales (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (customer_id, tenant, tenant_owner, company_id) REFERENCES customers(id, tenant, tenant_owner, company_id),
-    UNIQUE(company_id,sale_number)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (customer_id, tenant, tenant_owner, workspace_id) REFERENCES customers(id, tenant, tenant_owner, workspace_id),
+    UNIQUE(workspace_id,sale_number)
 );
 CREATE TABLE sale_items (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -581,7 +592,7 @@ CREATE TABLE sale_items (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     sale_id uuid NOT NULL,
     catalog_item_id uuid,
     description_snapshot varchar(240) NOT NULL,
@@ -593,10 +604,10 @@ CREATE TABLE sale_items (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (sale_id, tenant, tenant_owner, company_id) REFERENCES sales(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (catalog_item_id, tenant, tenant_owner, company_id) REFERENCES catalog_items(id, tenant, tenant_owner, company_id)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (sale_id, tenant, tenant_owner, workspace_id) REFERENCES sales(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (catalog_item_id, tenant, tenant_owner, workspace_id) REFERENCES catalog_items(id, tenant, tenant_owner, workspace_id)
 );
 CREATE TABLE sale_installments (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
@@ -604,7 +615,7 @@ CREATE TABLE sale_installments (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     sale_id uuid NOT NULL,
     sequence integer NOT NULL CHECK (sequence > 0),
     due_date date NOT NULL,
@@ -613,20 +624,20 @@ CREATE TABLE sale_installments (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (sale_id, tenant, tenant_owner, company_id) REFERENCES sales(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (receivable_id, tenant, tenant_owner, company_id) REFERENCES receivables(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (sale_id, tenant, tenant_owner, workspace_id) REFERENCES sales(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (receivable_id, tenant, tenant_owner, workspace_id) REFERENCES receivables(id, tenant, tenant_owner, workspace_id),
     UNIQUE(sale_id, sequence)
 );
-ALTER TABLE receivables ADD FOREIGN KEY (customer_id, tenant, tenant_owner, company_id) REFERENCES customers(id, tenant, tenant_owner, company_id), ADD FOREIGN KEY (sale_id, tenant, tenant_owner, company_id) REFERENCES sales(id, tenant, tenant_owner, company_id);
+ALTER TABLE receivables ADD FOREIGN KEY (customer_id, tenant, tenant_owner, workspace_id) REFERENCES customers(id, tenant, tenant_owner, workspace_id), ADD FOREIGN KEY (sale_id, tenant, tenant_owner, workspace_id) REFERENCES sales(id, tenant, tenant_owner, workspace_id);
 CREATE TABLE budgets (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text, 15, 1) = '7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     name varchar(160) NOT NULL,
     period_start date NOT NULL,
     period_end date NOT NULL,
@@ -638,10 +649,10 @@ CREATE TABLE budgets (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (submitted_by, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
-    FOREIGN KEY (approved_by, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (tenant, submitted_by) REFERENCES accounts_users(tenant, user_id),
+    FOREIGN KEY (tenant, approved_by) REFERENCES accounts_users(tenant, user_id),
     CHECK(period_end >= period_start)
 );
 CREATE TABLE budget_lines (
@@ -650,7 +661,7 @@ CREATE TABLE budget_lines (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     budget_id uuid NOT NULL,
     category_id uuid NOT NULL,
     limit_amount numeric(19,4) NOT NULL CHECK (limit_amount >= 0),
@@ -659,10 +670,10 @@ CREATE TABLE budget_lines (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (budget_id, tenant, tenant_owner, company_id) REFERENCES budgets(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (category_id, tenant, tenant_owner, company_id) REFERENCES financial_categories(id, tenant, tenant_owner, company_id),
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (budget_id, tenant, tenant_owner, workspace_id) REFERENCES budgets(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (category_id, tenant, tenant_owner, workspace_id) REFERENCES financial_categories(id, tenant, tenant_owner, workspace_id),
     UNIQUE (budget_id,category_id)
 );
 CREATE TABLE budget_approvals (
@@ -671,7 +682,7 @@ CREATE TABLE budget_approvals (
     tenant_owner uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     budget_id uuid NOT NULL,
     user_id uuid NOT NULL,
     decision varchar(32) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED')),
@@ -680,23 +691,23 @@ CREATE TABLE budget_approvals (
     UNIQUE (id, tenant, tenant_owner),
     FOREIGN KEY (tenant, tenant_owner) REFERENCES accounts(id, tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    UNIQUE (id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (company_id, tenant, tenant_owner) REFERENCES companies(id, tenant, tenant_owner),
-    FOREIGN KEY (budget_id, tenant, tenant_owner, company_id) REFERENCES budgets(id, tenant, tenant_owner, company_id),
-    FOREIGN KEY (user_id, tenant, tenant_owner) REFERENCES users(id, tenant, tenant_owner)
+    UNIQUE (id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (workspace_id, tenant, tenant_owner) REFERENCES workspaces(id, tenant, tenant_owner),
+    FOREIGN KEY (budget_id, tenant, tenant_owner, workspace_id) REFERENCES budgets(id, tenant, tenant_owner, workspace_id),
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id)
 );
 
-CREATE INDEX sales_period_idx ON sales(tenant, company_id, confirmed_at);
-CREATE INDEX sale_items_sale_idx ON sale_items(tenant, company_id, sale_id);
-CREATE INDEX budgets_period_idx ON budgets(tenant, company_id, period_start, period_end);
-CREATE INDEX budget_approvals_budget_idx ON budget_approvals(tenant, company_id, budget_id);
+CREATE INDEX sales_period_idx ON sales(tenant, workspace_id, confirmed_at);
+CREATE INDEX sale_items_sale_idx ON sale_items(tenant, workspace_id, sale_id);
+CREATE INDEX budgets_period_idx ON budgets(tenant, workspace_id, period_start, period_end);
+CREATE INDEX budget_approvals_budget_idx ON budget_approvals(tenant, workspace_id, budget_id);
 
 -- Automações
 CREATE TABLE workflows (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text,15,1)='7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     name varchar(120) NOT NULL,
@@ -704,38 +715,38 @@ CREATE TABLE workflows (
     published_version integer,
     definition_json jsonb NOT NULL,
     revision integer NOT NULL DEFAULT 0,
-    UNIQUE(id,tenant,tenant_owner,company_id),
+    UNIQUE(id,tenant,tenant_owner,workspace_id),
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id,tenant,tenant_owner) REFERENCES companies(id,tenant,tenant_owner)
+    FOREIGN KEY (workspace_id,tenant,tenant_owner) REFERENCES workspaces(id,tenant,tenant_owner)
 );
-CREATE INDEX workflows_company_idx ON workflows(tenant,company_id,created_at DESC,id);
+CREATE INDEX workflows_workspace_idx ON workflows(tenant,workspace_id,created_at DESC,id);
 CREATE INDEX workflows_published_idx ON workflows(id) WHERE status='PUBLISHED';
 
 CREATE TABLE workflow_versions (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text,15,1)='7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     workflow_id uuid NOT NULL,
     version_number integer NOT NULL CHECK (version_number>0),
     definition_json jsonb NOT NULL,
     published_at timestamptz NOT NULL DEFAULT now(),
-    UNIQUE(id,tenant,tenant_owner,company_id),
+    UNIQUE(id,tenant,tenant_owner,workspace_id),
     UNIQUE(workflow_id,version_number),
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id,tenant,tenant_owner) REFERENCES companies(id,tenant,tenant_owner),
-    FOREIGN KEY (workflow_id,tenant,tenant_owner,company_id) REFERENCES workflows(id,tenant,tenant_owner,company_id)
+    FOREIGN KEY (workspace_id,tenant,tenant_owner) REFERENCES workspaces(id,tenant,tenant_owner),
+    FOREIGN KEY (workflow_id,tenant,tenant_owner,workspace_id) REFERENCES workflows(id,tenant,tenant_owner,workspace_id)
 );
 
 CREATE TABLE workflow_runs (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text,15,1)='7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     workflow_version_id uuid NOT NULL,
@@ -750,8 +761,8 @@ CREATE TABLE workflow_runs (
     UNIQUE(workflow_version_id,event_id),
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id,tenant,tenant_owner) REFERENCES companies(id,tenant,tenant_owner),
-    FOREIGN KEY (workflow_version_id,tenant,tenant_owner,company_id) REFERENCES workflow_versions(id,tenant,tenant_owner,company_id)
+    FOREIGN KEY (workspace_id,tenant,tenant_owner) REFERENCES workspaces(id,tenant,tenant_owner),
+    FOREIGN KEY (workflow_version_id,tenant,tenant_owner,workspace_id) REFERENCES workflow_versions(id,tenant,tenant_owner,workspace_id)
 );
 CREATE INDEX workflow_run_history_idx ON workflow_runs(workflow_version_id,started_at DESC,id);
 
@@ -759,7 +770,7 @@ CREATE TABLE workflow_source_events (
     id uuid PRIMARY KEY DEFAULT uuidv7() CHECK (substring(id::text,15,1)='7'),
     tenant uuid NOT NULL,
     tenant_owner uuid NOT NULL,
-    company_id uuid NOT NULL,
+    workspace_id uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     kind varchar(32) NOT NULL CHECK (kind IN ('BUDGET_SUBMITTED','EXPENSE_CONFIRMED')),
@@ -767,9 +778,9 @@ CREATE TABLE workflow_source_events (
     amount numeric(19,4) NOT NULL,
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (company_id,tenant,tenant_owner) REFERENCES companies(id,tenant,tenant_owner)
+    FOREIGN KEY (workspace_id,tenant,tenant_owner) REFERENCES workspaces(id,tenant,tenant_owner)
 );
-CREATE INDEX workflow_source_events_idx ON workflow_source_events(tenant,company_id,kind,created_at,id);
+CREATE INDEX workflow_source_events_idx ON workflow_source_events(tenant,workspace_id,kind,created_at,id);
 
 CREATE FUNCTION almach_workflow_expense_event() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
@@ -777,8 +788,8 @@ BEGIN
     IF NEW.type='EXPENSE' AND NEW.status='CONFIRMED'
        AND NEW.reversed_transaction_id IS NULL
        AND (TG_OP='INSERT' OR OLD.status IS DISTINCT FROM NEW.status) THEN
-        INSERT INTO public.workflow_source_events(tenant,tenant_owner,company_id,kind,source_id,amount)
-        VALUES(NEW.tenant,NEW.tenant_owner,NEW.company_id,'EXPENSE_CONFIRMED',NEW.id,NEW.amount);
+        INSERT INTO public.workflow_source_events(tenant,tenant_owner,workspace_id,kind,source_id,amount)
+        VALUES(NEW.tenant,NEW.tenant_owner,NEW.workspace_id,'EXPENSE_CONFIRMED',NEW.id,NEW.amount);
     END IF;
     RETURN NEW;
 END $$;
@@ -789,25 +800,25 @@ CREATE FUNCTION almach_workflow_budget_event() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
 BEGIN
     IF NEW.status='SUBMITTED' AND OLD.status IS DISTINCT FROM NEW.status THEN
-        INSERT INTO public.workflow_source_events(tenant,tenant_owner,company_id,kind,source_id,amount)
-        SELECT NEW.tenant,NEW.tenant_owner,NEW.company_id,'BUDGET_SUBMITTED',NEW.id,coalesce(sum(limit_amount),0)
-        FROM public.budget_lines WHERE tenant=NEW.tenant AND company_id=NEW.company_id AND budget_id=NEW.id;
+        INSERT INTO public.workflow_source_events(tenant,tenant_owner,workspace_id,kind,source_id,amount)
+        SELECT NEW.tenant,NEW.tenant_owner,NEW.workspace_id,'BUDGET_SUBMITTED',NEW.id,coalesce(sum(limit_amount),0)
+        FROM public.budget_lines WHERE tenant=NEW.tenant AND workspace_id=NEW.workspace_id AND budget_id=NEW.id;
     END IF;
     RETURN NEW;
 END $$;
 CREATE TRIGGER workflow_budget_submitted AFTER UPDATE OF status ON budgets
 FOR EACH ROW EXECUTE FUNCTION almach_workflow_budget_event();
 
-CREATE INDEX notification_workspaces_idx ON notification_events(tenant,user_id,(payload_json->>'companyId'),created_at DESC,id);
+CREATE INDEX notification_workspaces_idx ON notification_events(tenant,user_id,(payload_json->>'workspaceId'),created_at DESC,id);
 
 CREATE FUNCTION almach_workflow_targets(after_id uuid)
-RETURNS TABLE(id uuid, tenant uuid, tenant_owner uuid, company_id uuid, timezone varchar)
+RETURNS TABLE(id uuid, tenant uuid, tenant_owner uuid, workspace_id uuid, timezone varchar)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-    SELECT w.id,w.tenant,w.tenant_owner,w.company_id,c.timezone
+    SELECT w.id,w.tenant,w.tenant_owner,w.workspace_id,c.timezone
     FROM public.workflows w
     JOIN public.accounts a ON a.id=w.tenant AND a.tenant_owner=w.tenant_owner AND a.status='ACTIVE'
     JOIN public.whitelabels wl ON wl.id=w.tenant_owner AND wl.status='ACTIVE'
-    JOIN public.companies c ON c.id=w.company_id AND c.tenant=w.tenant AND c.status='ACTIVE'
+    JOIN public.workspaces c ON c.id=w.workspace_id AND c.tenant=w.tenant AND c.status='ACTIVE'
     JOIN public.features f ON f.feature_key='WORKFLOWS' AND f.status='ACTIVE'
     LEFT JOIN public.account_features e ON e.account_id=w.tenant AND e.feature_id=f.id
     WHERE w.status='PUBLISHED' AND w.published_version IS NOT NULL
@@ -822,14 +833,14 @@ GRANT EXECUTE ON FUNCTION almach_workflow_targets(uuid) TO "hourtech-app";
 DO $$
 DECLARE relation text;
 DECLARE rule text;
-DECLARE company_tables text[] := ARRAY[
+DECLARE workspace_tables text[] := ARRAY[
     'financial_accounts','financial_categories','financial_transactions','financial_movements','transfers',
     'payables','receivables','payments','customers','catalog_items','sales','sale_items','sale_installments',
     'budgets','budget_lines','budget_approvals','workflows','workflow_versions','workflow_runs','workflow_source_events'
 ];
-DECLARE scoped_tables text[] := company_tables || ARRAY[
-    'accounts','users','companies','accounts_users','users_companies','account_features',
-    'invitations','refresh_sessions','password_reset_tokens','email_verification_tokens','audit_logs',
+DECLARE scoped_tables text[] := workspace_tables || ARRAY[
+    'accounts','workspaces','accounts_users','workspace_members','account_features',
+    'invitations','refresh_sessions','audit_logs',
     'idempotency_keys','outbox_events','notification_events','whitelabels','features'
 ];
 BEGIN
@@ -839,21 +850,21 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', relation);
     rule := 'tenant = nullif(current_setting(''app.tenant_id'', true), '''')::uuid'
          || ' AND tenant_owner = nullif(current_setting(''app.tenant_owner_id'', true), '''')::uuid';
-    IF relation = ANY(company_tables) THEN
-      rule := rule || ' AND company_id = nullif(current_setting(''app.company_id'', true), '''')::uuid';
+    IF relation = ANY(workspace_tables) THEN
+      rule := rule || ' AND workspace_id = nullif(current_setting(''app.workspace_id'', true), '''')::uuid';
     END IF;
     IF relation NOT IN ('whitelabels','features') THEN
       EXECUTE format('CREATE POLICY runtime_scope ON public.%I TO "hourtech-app" USING (%s) WITH CHECK (%s)', relation, rule, rule);
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO "hourtech-app"', relation);
     END IF;
-    IF relation IN ('whitelabels','features','accounts','outbox_events','idempotency_keys','workflows','account_features','companies') THEN
+    IF relation IN ('whitelabels','features','accounts','outbox_events','idempotency_keys','workflows','account_features','workspaces') THEN
       EXECUTE format('CREATE POLICY scoped_catalog_reader ON public.%I FOR SELECT TO %I USING (true)', relation, current_user);
     END IF;
   END LOOP;
 END $$;
 
 REVOKE UPDATE ON financial_movements, audit_logs, budget_approvals FROM "hourtech-app";
-GRANT DELETE ON sale_items, budget_lines TO "hourtech-app";
+GRANT DELETE ON sale_items, budget_lines, workspaces, workspace_members, financial_categories TO "hourtech-app";
 
 CREATE FUNCTION almach_brand(host text, use_default boolean)
 RETURNS TABLE(id uuid, name varchar, slug varchar, logo_url text, primary_color varchar)
@@ -865,12 +876,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     ORDER BY (w.primary_domain=host) DESC LIMIT 1
 $$;
 
-CREATE FUNCTION almach_workspace(workspace_slug text, owner_id uuid)
+CREATE FUNCTION almach_account(account_slug text, owner_id uuid)
 RETURNS TABLE(id uuid, tenant_owner uuid, slug varchar, name varchar)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     SELECT a.id,a.tenant_owner,a.slug,a.name
     FROM public.accounts a
-    WHERE a.slug=workspace_slug AND a.tenant_owner=owner_id AND a.status='ACTIVE' AND a.plan_code<>'PLATFORM'
+    WHERE a.slug=account_slug AND a.tenant_owner=owner_id AND a.status='ACTIVE' AND a.plan_code<>'PLATFORM'
 $$;
 
 CREATE FUNCTION almach_feature_catalog()
@@ -887,8 +898,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     GROUP BY pending.tenant,pending.tenant_owner ORDER BY min(pending.available_at) LIMIT 32
 $$;
 
-REVOKE ALL ON FUNCTION almach_brand(text,boolean), almach_workspace(text,uuid), almach_feature_catalog(), almach_outbox_scopes() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION almach_brand(text,boolean), almach_workspace(text,uuid), almach_feature_catalog(), almach_outbox_scopes() TO "hourtech-app";
+REVOKE ALL ON FUNCTION almach_brand(text,boolean), almach_account(text,uuid), almach_feature_catalog(), almach_outbox_scopes() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION almach_brand(text,boolean), almach_account(text,uuid), almach_feature_catalog(), almach_outbox_scopes() TO "hourtech-app";
 
 CREATE FUNCTION almach_slug_taken(candidate text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -954,11 +965,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
     ORDER BY (d.id IS NOT NULL) DESC LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION almach_workspace(workspace_slug text, owner_id uuid)
+CREATE OR REPLACE FUNCTION almach_account(account_slug text, owner_id uuid)
 RETURNS TABLE(id uuid, tenant_owner uuid, slug varchar, name varchar)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
     SELECT a.id,a.tenant_owner,a.slug,a.name FROM public.accounts a
-    WHERE a.slug=workspace_slug AND a.tenant_owner=owner_id AND a.status='ACTIVE'
+    WHERE a.slug=account_slug AND a.tenant_owner=owner_id AND a.status='ACTIVE'
       AND (a.plan_code<>'PLATFORM' OR (a.id='019aa000-0000-7000-8000-000000000002'
          AND owner_id='019aa000-0000-7000-8000-000000000001'))
 $$;
@@ -975,7 +986,7 @@ CREATE TABLE platform_mfa_state (
     window_start timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id,tenant,tenant_owner) REFERENCES users(id,tenant,tenant_owner),
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id),
     CHECK(tenant='019aa000-0000-7000-8000-000000000002')
 );
 CREATE TABLE platform_grants (
@@ -990,7 +1001,7 @@ CREATE TABLE platform_grants (
     expires_at timestamptz NOT NULL DEFAULT now()+interval '10 minutes',
     FOREIGN KEY (tenant,tenant_owner) REFERENCES accounts(id,tenant_owner),
     FOREIGN KEY (tenant_owner) REFERENCES whitelabels(id),
-    FOREIGN KEY (user_id,tenant,tenant_owner) REFERENCES users(id,tenant,tenant_owner),
+    FOREIGN KEY (tenant, user_id) REFERENCES accounts_users(tenant, user_id),
     CHECK(tenant='019aa000-0000-7000-8000-000000000002')
 );
 CREATE INDEX platform_grants_user_idx ON platform_grants(user_id,expires_at);
@@ -1017,10 +1028,10 @@ END $$;
 
 REVOKE INSERT ON public.accounts FROM "hourtech-app";
 
-CREATE FUNCTION public.almach_provision_account(workspace_id uuid, brand_id uuid, workspace_name text, workspace_slug text)
+CREATE FUNCTION public.almach_provision_account(workspace_id uuid, brand_id uuid, workspace_name text, account_slug text)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
     INSERT INTO public.accounts (id,tenant,tenant_owner,name,slug,role)
-    SELECT workspace_id,workspace_id,w.id,workspace_name,workspace_slug,'ADMIN'
+    SELECT workspace_id,workspace_id,w.id,workspace_name,account_slug,'ADMIN'
     FROM public.whitelabels w
     WHERE w.id=brand_id AND w.status='ACTIVE' AND (w.verified_domain OR EXISTS (
       SELECT 1 FROM public.whitelabel_domains d WHERE d.tenant_owner=w.id AND d.verified_at IS NOT NULL
@@ -1029,3 +1040,52 @@ $$;
 
 REVOKE ALL ON FUNCTION public.almach_provision_account(uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.almach_provision_account(uuid,uuid,text,text) TO "hourtech-app";
+
+-- Global credentials: authentication can see only the identified credential, while
+-- tenant reads can see the users linked to the selected account.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users FORCE ROW LEVEL SECURITY;
+CREATE POLICY user_read ON public.users FOR SELECT TO "hourtech-app" USING (
+    id = nullif(current_setting('app.auth_user_id', true), '')::uuid
+    OR normalized_email = nullif(current_setting('app.auth_email', true), '')
+    OR password_reset_token_hash = nullif(current_setting('app.auth_token', true), '')
+    OR email_verification_token_hash = nullif(current_setting('app.auth_token', true), '')
+    OR EXISTS (SELECT 1 FROM public.accounts_users m WHERE m.user_id = users.id
+        AND m.tenant = nullif(current_setting('app.tenant_id', true), '')::uuid)
+);
+CREATE POLICY user_create ON public.users FOR INSERT TO "hourtech-app" WITH CHECK (
+    normalized_email = nullif(current_setting('app.auth_email', true), '')
+);
+CREATE POLICY user_write ON public.users FOR UPDATE TO "hourtech-app" USING (
+    id = nullif(current_setting('app.auth_user_id', true), '')::uuid
+) WITH CHECK (id = nullif(current_setting('app.auth_user_id', true), '')::uuid);
+GRANT SELECT, INSERT, UPDATE ON public.users TO "hourtech-app";
+
+CREATE TABLE public.login_account_choices (
+    tenant_owner uuid NOT NULL REFERENCES public.whitelabels(id),
+    user_id uuid NOT NULL REFERENCES public.users(id),
+    credential_version integer NOT NULL,
+    token_hash varchar(64) NOT NULL UNIQUE,
+    account_ids jsonb NOT NULL,
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (tenant_owner, user_id)
+);
+ALTER TABLE public.login_account_choices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.login_account_choices FORCE ROW LEVEL SECURITY;
+CREATE POLICY choice_brand_scope ON public.login_account_choices TO "hourtech-app"
+    USING (tenant_owner = nullif(current_setting('app.tenant_owner_id', true), '')::uuid);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.login_account_choices TO "hourtech-app";
+
+CREATE FUNCTION public.almach_user_accounts(owner_id uuid, actor_id uuid)
+RETURNS TABLE(id uuid, name varchar, slug varchar)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT a.id, a.name, a.slug
+    FROM public.accounts_users m
+    JOIN public.accounts a ON a.id = m.tenant AND a.tenant_owner = m.tenant_owner
+    JOIN public.users u ON u.id = m.user_id
+    WHERE m.tenant_owner = owner_id AND m.user_id = actor_id
+      AND u.status = 'ACTIVE' AND m.status = 'ACTIVE' AND a.status = 'ACTIVE'
+    ORDER BY a.name, a.id
+$$;
+REVOKE ALL ON FUNCTION public.almach_user_accounts(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.almach_user_accounts(uuid, uuid) TO "hourtech-app";

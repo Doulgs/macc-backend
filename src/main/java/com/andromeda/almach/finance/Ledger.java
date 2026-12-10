@@ -16,10 +16,10 @@ class Ledger {
     static final String ENTRIES = "financial_transactions";
 
     private final SqlStore store;
-    private final CompanyRecords records;
+    private final WorkspaceRecords records;
     private final Audit audit;
 
-    Ledger(SqlStore store, CompanyRecords records, Audit audit) {
+    Ledger(SqlStore store, WorkspaceRecords records, Audit audit) {
         this.store = store;
         this.records = records;
         this.audit = audit;
@@ -84,16 +84,16 @@ class Ledger {
         UUID reverseId = (UUID) reversed.get("id");
         for (var movement : store.rows("""
                 select financial_account_id,amount_signed from financial_movements
-                where tenant=? and company_id=? and transaction_id=? order by financial_account_id
-                """, context.tenant(), context.companyId(), id)) {
+                where tenant=? and workspace_id=? and transaction_id=? order by financial_account_id
+                """, context.tenant(), context.workspaceId(), id)) {
             post(context, reverseId, (UUID) movement.get("financialAccountId"),
                     SqlStore.decimal(movement, "amountSigned").negate(), postingDate(context, date), "REVERSAL");
         }
-        store.update("update financial_transactions set status='REVERSED',updated_at=now() where tenant=? and company_id=? and id=?",
-                context.tenant(), context.companyId(), id);
+        store.update("update financial_transactions set status='REVERSED',updated_at=now() where tenant=? and workspace_id=? and id=?",
+                context.tenant(), context.workspaceId(), id);
         if ("TRANSFER".equals(original.get("type"))) {
-            store.update("update transfers set status='REVERSED',updated_at=now() where tenant=? and company_id=? and transaction_id=?",
-                    context.tenant(), context.companyId(), id);
+            store.update("update transfers set status='REVERSED',updated_at=now() where tenant=? and workspace_id=? and transaction_id=?",
+                    context.tenant(), context.workspaceId(), id);
         }
         audit.record(context, "REVERSE", "TRANSACTION", id);
         return reversed;

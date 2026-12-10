@@ -1,6 +1,6 @@
 package com.andromeda.almach.finance;
 
-import com.andromeda.almach.shared.CompanyRecords.Filter;
+import com.andromeda.almach.shared.WorkspaceRecords.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

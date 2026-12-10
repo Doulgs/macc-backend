@@ -10,16 +10,16 @@ import java.util.Map;
 import java.util.UUID;
 
 @Component
-public class CompanyRecords {
+public class WorkspaceRecords {
     private final SqlStore store;
 
-    public CompanyRecords(SqlStore store) {
+    public WorkspaceRecords(SqlStore store) {
         this.store = store;
     }
 
     public Map<String, Object> find(String table, Scope.Context context, UUID id, boolean lock) {
-        return store.require("select * from " + table + " where tenant=? and company_id=? and id=?" + (lock ? " for update" : ""),
-                context.tenant(), context.companyId(), id);
+        return store.require("select * from " + table + " where tenant=? and workspace_id=? and id=?" + (lock ? " for update" : ""),
+                context.tenant(), context.workspaceId(), id);
     }
 
     public Map<String, Object> active(String table, Scope.Context context, UUID id) {
@@ -29,15 +29,15 @@ public class CompanyRecords {
     }
 
     public ZoneId timezone(Scope.Context context) {
-        return ZoneId.of(store.scalar("select timezone from companies where tenant=? and id=?",
-                String.class, context.tenant(), context.companyId()));
+        return ZoneId.of(store.scalar("select timezone from workspaces where tenant=? and id=?",
+                String.class, context.tenant(), context.workspaceId()));
     }
 
     public PageResponse<Map<String, Object>> list(Scope.Context context, Filter filter, String table,
                                                   String select, String searchField, String dateField) {
         long offset = PageResponse.offset(filter.page(), filter.size());
-        StringBuilder where = new StringBuilder(" where r.tenant=? and r.company_id=?");
-        List<Object> args = new ArrayList<>(List.of(context.tenant(), context.companyId()));
+        StringBuilder where = new StringBuilder(" where r.tenant=? and r.workspace_id=?");
+        List<Object> args = new ArrayList<>(List.of(context.tenant(), context.workspaceId()));
         if (filter.q() != null && !filter.q().isBlank()) {
             if (filter.q().length() > 160) throw ApiError.bad("Busca muito longa.");
             where.append(" and r.").append(searchField).append(" ilike ?");
@@ -79,7 +79,7 @@ public class CompanyRecords {
             } else if (table.equals("financial_transactions")) {
                 where.append("""
                           and (r.financial_account_id=? or exists (
-                            select 1 from financial_movements m where m.tenant=r.tenant and m.company_id=r.company_id
+                            select 1 from financial_movements m where m.tenant=r.tenant and m.workspace_id=r.workspace_id
                             and m.transaction_id=r.id and m.financial_account_id=?))
                         """);
                 args.add(filter.financialAccountId());

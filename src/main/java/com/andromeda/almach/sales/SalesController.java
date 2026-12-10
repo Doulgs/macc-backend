@@ -1,6 +1,6 @@
 package com.andromeda.almach.sales;
 
-import com.andromeda.almach.shared.CompanyRecords.Filter;
+import com.andromeda.almach.shared.WorkspaceRecords.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -81,13 +81,13 @@ class SalesController {
     record Customer(@NotBlank @Size(max = 160) String name, @Size(max = 16) String documentType,
                     @Size(max = 32) String documentNumber,
                     @Email @Size(max = 254) String email, @Size(max = 40) String phone, @Size(max = 500) String address,
-                    @Pattern(regexp = "ACTIVE|ARCHIVED") String status, UUID companyId) {
+                    @Pattern(regexp = "ACTIVE|ARCHIVED") String status, UUID workspaceId) {
     }
 
     record Catalog(@NotBlank @Size(max = 160) String name, @NotBlank @Pattern(regexp = "PRODUCT|SERVICE") String kind,
                    @Size(max = 60) String sku, @Size(max = 24) String unit, @NotBlank String basePrice,
                    @Pattern(regexp = "BRL") String currency, @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
-                   UUID companyId) {
+                   UUID workspaceId) {
     }
 
     record Item(UUID catalogItemId, @Size(max = 240) String description, @NotBlank String quantity,
@@ -97,7 +97,7 @@ class SalesController {
     record Sale(@NotNull UUID customerId, @NotNull @Size(min = 1, max = 200) List<@NotNull @Valid Item> items,
                 @NotNull @Min(1) @Max(36) Integer installmentCount, @NotNull LocalDate firstDueDate,
                 @Min(1) @Max(365) Integer intervalDays, String taxTotal, @PositiveOrZero Integer version,
-                UUID companyId) {
+                UUID workspaceId) {
     }
 
     record Command(@PositiveOrZero Integer version, @Size(max = 240) String reason) {
