@@ -2145,7 +2145,29 @@ paths:
           content:
             '*/*':
               schema:
+                oneOf:
+                - $ref: "#/components/schemas/Session"
+                - $ref: "#/components/schemas/LoginAccountChoice"
+  /api/v1/auth/select-account:
+    post:
+      tags:
+      - identity-controller
+      operationId: selectAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectAccount"
+      responses:
+        "200":
+          description: Sessão da conta selecionada
+          content:
+            application/json:
+              schema:
                 $ref: "#/components/schemas/Session"
+        "401":
+          description: Seleção inválida ou expirada
   /api/v1/auth/forgot-password:
     post:
       tags:
@@ -2855,6 +2877,26 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - identity-controller
+      operationId: archiveCompany
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Workspace arquivado
+        "403":
+          description: Acesso negado
+        "409":
+          description: Workspace principal protegido
       security:
       - bearerAuth: []
   /api/v1/catalog-items/{id}:
@@ -3982,6 +4024,33 @@ components:
           type: string
           maxLength: 96
           minLength: 0
+    LoginAccountChoice:
+      type: object
+      required: [selectionToken, accounts]
+      properties:
+        selectionToken:
+          type: string
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+    SelectAccount:
+      type: object
+      required: [selectionToken, accountId]
+      properties:
+        selectionToken:
+          type: string
+          maxLength: 96
+        accountId:
+          type: string
+          format: uuid
     Login:
       type: object
       properties:
@@ -4001,7 +4070,6 @@ components:
       required:
       - email
       - password
-      - workspaceSlug
     EntryPatch:
       type: object
       properties:

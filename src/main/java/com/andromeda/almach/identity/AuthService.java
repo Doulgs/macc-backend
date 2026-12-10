@@ -24,8 +24,10 @@ class AuthService {
     private static final int ACCESS_TTL = 600;
     private static final int REFRESH_DAYS = 14;
     private static final String USER_AUTH = """
-            select u.id,u.password_hash,u.session_version,u.email_verified_at
+            select u.id,coalesce(i.password_hash,u.password_hash) as password_hash,u.session_version,u.email_verified_at,u.login_identity_id
+
             from users u join accounts_users m on m.user_id=u.id
+            left join login_identities i on i.id=u.login_identity_id
             where u.tenant=? and u.normalized_email=? and u.status='ACTIVE' and m.status='ACTIVE'
             """;
     private final SqlStore store;
@@ -90,7 +92,7 @@ class AuthService {
                 var prior = store.row("select payload_hash from idempotency_keys where tenant=? and endpoint='REGISTER' and key=?",
                         existingId, key);
                 if (user == null || prior == null || !requestHash.equals(prior.get("payloadHash"))
-                        || !passwords.matches(input.password(), user.get("passwordHash").toString())) {
+                        || !validPassword(input.password(), (UUID) user.get("id"))) {
                     throw ApiError.conflict("Chave de cadastro já usada com outros dados.");
                 }
                 return newSession(new Workspace(existingId, owner, (String) existing.get("slug")), user, newId(), Instant.now().plus(REFRESH_DAYS, ChronoUnit.DAYS));
@@ -122,14 +124,102 @@ class AuthService {
     }
 
     @Transactional
-    Session login(IdentityRequests.Login input, HttpServletRequest request) {
+    LoginResult login(IdentityRequests.Login input, HttpServletRequest request) {
         if (input.password().getBytes(StandardCharsets.UTF_8).length > 72) throw ApiError.unauthorized();
-        var workspace = find(input.workspaceSlug(), request);
-        Map<String, Object> user = workspace == null ? null : store.row(USER_AUTH, workspace.id(), normalizedEmail(input.email()));
-        boolean matches = passwords.matches(input.password(), user == null ? dummyPassword : user.get("passwordHash").toString());
-        if (user == null || !matches) throw ApiError.unauthorized();
+        String email = normalizedEmail(input.email());
+        UUID owner = (UUID) brand.resolve(request).get("id");
+        scope.bind(owner, owner, null);
+        var identity = store.row("""
+                select id,password_hash,credential_version from login_identities
+                where tenant_owner=? and normalized_email=? for share
+                """, owner, email);
+        String slug = input.workspaceSlug();
+        if (identity == null && (slug == null || slug.isBlank())) {
+            slug = store.scalar("select public.almach_login_workspace(?,?)", String.class, email, owner);
+        }
+        if (slug != null && !slug.isBlank()) {
+            var workspace = find(slug, owner);
+            var user = workspace == null ? null : store.row(USER_AUTH, workspace.id(), email);
+            if (user != null && user.get("loginIdentityId") != null && identity == null) user = null;
+            if (!matches(input.password(), user)) throw ApiError.unauthorized();
+            return loginResult(startSession(workspace, user));
+        }
+
+        if (!matches(input.password(), identity)) throw ApiError.unauthorized();
+        UUID identityId = (UUID) identity.get("id");
+        var accounts = store.rows("select * from almach_identity_accounts(?,?)", owner, identityId);
+        if (accounts.isEmpty()) throw ApiError.unauthorized();
+        if (accounts.size() == 1) {
+            return loginResult(startIdentitySession(owner, identityId, accounts.getFirst()));
+        }
+
+        String token = Tokens.generate();
+        store.update("""
+                insert into login_account_choices(tenant_owner,login_identity_id,credential_version,token_hash,account_ids,expires_at)
+                values (?,?,?,?,cast(? as jsonb),now()+interval '5 minutes')
+                on conflict (tenant_owner,login_identity_id) do update set
+                    credential_version=excluded.credential_version,token_hash=excluded.token_hash,
+                    account_ids=excluded.account_ids,expires_at=excluded.expires_at
+                """, owner, identityId, identity.get("credentialVersion"), Tokens.hash(token),
+                store.json(accounts.stream().map(account -> account.get("id")).toList()));
+        return new LoginResult(null, token, accounts);
+    }
+
+    @Transactional
+    Session selectAccount(IdentityRequests.SelectAccount input, HttpServletRequest request) {
+        UUID owner = (UUID) brand.resolve(request).get("id");
+        scope.bind(owner, owner, null);
+        String hash = Tokens.hash(input.selectionToken());
+        var choice = store.row("""
+                select login_identity_id,credential_version from login_account_choices
+                where tenant_owner=? and token_hash=? and expires_at>now()
+                """, owner, hash);
+        if (choice == null) throw ApiError.unauthorized();
+        UUID identity = (UUID) choice.get("loginIdentityId");
+        var credential = store.row("""
+                select id from login_identities
+                where id=? and tenant_owner=? and credential_version=? for share
+                """, identity, owner, choice.get("credentialVersion"));
+        if (credential == null) throw ApiError.unauthorized();
+        var consumed = store.row("""
+                delete from login_account_choices
+                where tenant_owner=? and token_hash=? and expires_at>now()
+                  and account_ids @> jsonb_build_array(cast(? as text))
+                returning login_identity_id
+                """, owner, hash, input.accountId().toString());
+        if (consumed == null) throw ApiError.unauthorized();
+        var account = store.row("select * from almach_identity_accounts(?,?) where id=?",
+                owner, identity, input.accountId());
+        if (account == null) throw ApiError.unauthorized();
+        return startIdentitySession(owner, identity, account);
+    }
+
+    private boolean matches(String password, Map<String, Object> credential) {
+        boolean valid = passwords.matches(password,
+                credential == null ? dummyPassword : credential.get("passwordHash").toString());
+        return credential != null && valid;
+    }
+
+    private Session startIdentitySession(UUID owner, UUID identity, Map<String, Object> account) {
+        var workspace = new Workspace((UUID) account.get("id"), owner, (String) account.get("slug"));
+        scope.bind(workspace.id(), owner, null);
+        var user = store.row("""
+                select u.id,u.session_version from users u join accounts_users m on m.user_id=u.id
+                join accounts a on a.id=m.account_id
+                where u.tenant=? and u.login_identity_id=? and u.status='ACTIVE'
+                  and m.status='ACTIVE' and a.status='ACTIVE'
+                """, workspace.id(), identity);
+        if (user == null) throw ApiError.unauthorized();
+        return startSession(workspace, user);
+    }
+
+    private Session startSession(Workspace workspace, Map<String, Object> user) {
         store.update("update users set last_login_at=now(),updated_at=now() where tenant=? and id=?", workspace.id(), user.get("id"));
         return newSession(workspace, user, newId(), Instant.now().plus(REFRESH_DAYS, ChronoUnit.DAYS));
+    }
+
+    private LoginResult loginResult(Session session) {
+        return new LoginResult(session, null, null);
     }
 
     @Transactional(noRollbackFor = ApiError.class)
@@ -139,14 +229,15 @@ class AuthService {
         String hash = Tokens.hash(input.refreshToken());
         var previous = store.row("select user_id from refresh_sessions where tenant=? and token_hash=?", workspace.id(), hash);
         if (previous == null) throw ApiError.unauthorized();
+        int credentialVersion = credentialVersion((UUID) previous.get("userId"));
         var user = store.row("""
                 select u.id,u.session_version from users u join accounts_users m on m.user_id=u.id
                 where u.tenant=? and u.id=? and u.status='ACTIVE' and m.status='ACTIVE' for update of u
                 """, workspace.id(), previous.get("userId"));
         if (user == null) throw ApiError.unauthorized();
-        var session = store.require("select id,family_id,expires_at,revoked_at,rotated_at from refresh_sessions where tenant=? and token_hash=? for update",
+        var session = store.require("select id,family_id,expires_at,revoked_at,rotated_at,credential_version from refresh_sessions where tenant=? and token_hash=? for update",
                 workspace.id(), hash);
-        if (session.get("revokedAt") != null) throw ApiError.unauthorized();
+        if (session.get("revokedAt") != null || !session.get("credentialVersion").equals(credentialVersion)) throw ApiError.unauthorized();
         UUID family = (UUID) session.get("familyId");
         if (session.get("rotatedAt") != null) {
             store.update("update refresh_sessions set revoked_at=now(),updated_at=now() where tenant=? and family_id=?",
@@ -204,9 +295,26 @@ class AuthService {
     void reset(IdentityRequests.Reset input, HttpServletRequest request) {
         validatePassword(input.password());
         var workspace = find(input.workspaceSlug(), request);
+        if (workspace == null) throw ApiError.bad("Link expirado ou inválido.");
+        var candidate = store.row("""
+                select user_id,credential_version from password_reset_tokens
+                where tenant=? and token_hash=? and used_at is null and expires_at>now()
+                """, workspace.id(), Tokens.hash(input.token()));
+        if (candidate == null) throw ApiError.bad("Link expirado ou inválido.");
+        UUID identity = store.scalar("select login_identity_id from users where tenant=? and id=?", UUID.class, workspace.id(), candidate.get("userId"));
+        if (identity != null && store.row("""
+                select id from login_identities where tenant_owner=? and id=? and credential_version=? for update
+                """, workspace.owner(), identity, candidate.get("credentialVersion")) == null)
+            throw ApiError.bad("Link expirado ou inválido.");
         UUID user = useChallenge(workspace, input.token(), "password_reset_tokens");
-        store.update("update users set password_hash=?,session_version=session_version+1,updated_at=now() where tenant=? and id=?",
-                passwords.encode(input.password()), workspace.id(), user);
+        String passwordHash = passwords.encode(input.password());
+        if (identity != null) {
+            store.update("update login_identities set password_hash=?,credential_version=credential_version+1 where tenant_owner=? and id=?",
+                    passwordHash, workspace.owner(), identity);
+        } else {
+            store.update("update users set password_hash=?,session_version=session_version+1,updated_at=now() where tenant=? and id=?",
+                    passwordHash, workspace.id(), user);
+        }
         store.update("update refresh_sessions set revoked_at=now(),updated_at=now() where tenant=? and user_id=? and revoked_at is null",
                 workspace.id(), user);
         store.update("update password_reset_tokens set used_at=now(),updated_at=now() where tenant=? and user_id=? and used_at is null",
@@ -236,8 +344,15 @@ class AuthService {
     private void sendChallenge(Workspace workspace, Map<String, Object> user, String email, boolean reset, HttpServletRequest request) {
         String raw = Tokens.generate();
         String table = reset ? "password_reset_tokens" : "email_verification_tokens";
-        store.insert(table, workspace.id(), workspace.owner(), null, "user_id", user.get("id"),
-                "token_hash", Tokens.hash(raw), "expires_at", Instant.now().plus(reset ? 30 : 1440, ChronoUnit.MINUTES));
+        UUID userId = (UUID) user.get("id");
+        if (reset) {
+            store.insert(table, workspace.id(), workspace.owner(), null, "user_id", userId,
+                    "token_hash", Tokens.hash(raw), "expires_at", Instant.now().plus(30, ChronoUnit.MINUTES),
+                    "credential_version", credentialVersion(userId));
+        } else {
+            store.insert(table, workspace.id(), workspace.owner(), null, "user_id", userId,
+                    "token_hash", Tokens.hash(raw), "expires_at", Instant.now().plus(1440, ChronoUnit.MINUTES));
+        }
         String path = reset ? "/redefinir-senha" : "/verificar-email";
         mail.enqueue(workspace.id(), workspace.owner(), "USER", (UUID) user.get("id"), email,
                 reset ? "Redefina sua senha no HourTech" : "Confirme seu e-mail no HourTech",
@@ -245,7 +360,10 @@ class AuthService {
     }
 
     Workspace find(String slug, HttpServletRequest request) {
-        UUID owner = (UUID) brand.resolve(request).get("id");
+        return find(slug, (UUID) brand.resolve(request).get("id"));
+    }
+
+    private Workspace find(String slug, UUID owner) {
         var row = store.row("select * from almach_workspace(?,?)", slug.strip().toLowerCase(Locale.ROOT), owner);
         if (row == null) return null;
         var workspace = new Workspace((UUID) row.get("id"), owner, (String) row.get("slug"));
@@ -254,9 +372,21 @@ class AuthService {
     }
 
     Map<String, Object> createUser(Workspace workspace, String name, String email, String password, String role, boolean verified) {
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", workspace.owner() + ":login:" + email);
+        var credential = store.row("select id,password_hash from login_identities where tenant_owner=? and normalized_email=? for share",
+                workspace.owner(), email);
+        UUID identity;
+        if (credential == null) {
+            identity = (UUID) store.require("""
+                    insert into login_identities(tenant_owner,normalized_email,password_hash) values(?,?,?) returning id
+                    """, workspace.owner(), email, passwords.encode(password)).get("id");
+        } else {
+            if (!matches(password, credential)) throw ApiError.unauthorized();
+            identity = (UUID) credential.get("id");
+        }
         var user = store.insert("users", workspace.id(), workspace.owner(), null,
                 "full_name", name.strip(), "email", email, "normalized_email", email,
-                "password_hash", passwords.encode(password), "email_verified_at", verified ? Instant.now() : null);
+                "password_hash", dummyPassword, "login_identity_id", identity, "email_verified_at", verified ? Instant.now() : null);
         store.insert("accounts_users", workspace.id(), workspace.owner(), null, "account_id", workspace.id(),
                 "user_id", user.get("id"), "membership_role", role, "is_owner", role.equals("OWNER"),
                 "invited_at", role.equals("OWNER") ? null : Instant.now());
@@ -268,8 +398,14 @@ class AuthService {
         return new Session(session.accessToken(), session.refreshToken(), session.expiresIn(), session.workspaceSlug(), company);
     }
 
-    boolean validPassword(String value, String hash) {
+    boolean validPassword(String value, UUID userId) {
         validatePassword(value);
+        credentialVersion(userId);
+        String hash = store.scalar("""
+                select coalesce(i.password_hash,u.password_hash)
+                from users u left join login_identities i on i.id=u.login_identity_id
+                where u.id=?
+                """, String.class, userId);
         return passwords.matches(value, hash);
     }
 
@@ -277,7 +413,8 @@ class AuthService {
         String raw = Tokens.generate();
         UUID userId = (UUID) user.get("id");
         store.insert("refresh_sessions", workspace.id(), workspace.owner(), null, "user_id", userId,
-                "token_hash", Tokens.hash(raw), "family_id", family, "expires_at", refreshExpires);
+                "token_hash", Tokens.hash(raw), "family_id", family, "expires_at", refreshExpires,
+                "credential_version", credentialVersion(userId));
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().issuer(SecurityConfig.ISSUER).audience(List.of(SecurityConfig.AUDIENCE))
                 .subject(userId.toString()).issuedAt(now).expiresAt(now.plusSeconds(ACCESS_TTL)).id(newId().toString())
@@ -285,6 +422,16 @@ class AuthService {
                 .claim("family", family.toString()).claim("version", user.get("sessionVersion").toString()).build();
         String accessToken = jwt.encode(JwtEncoderParameters.from(claims)).getTokenValue();
         return new Session(accessToken, raw, ACCESS_TTL, workspace.slug(), null);
+    }
+
+    private Integer credentialVersion(UUID userId) {
+        return store.scalar("""
+                select coalesce((select i.credential_version from login_identities i
+                    join users u on u.login_identity_id=i.id where u.id=? for share of i),0)
+                """, Integer.class, userId);
+    }
+
+    record LoginResult(Session session, String selectionToken, List<Map<String, Object>> accounts) {
     }
 
     private UUID newId() {

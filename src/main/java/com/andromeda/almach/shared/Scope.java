@@ -70,7 +70,8 @@ public class Scope {
                 where m.tenant=? and m.user_id=? and m.status='ACTIVE' and u.status='ACTIVE' and a.status='ACTIVE'
                   and u.session_version=? and exists (
                     select 1 from refresh_sessions s where s.tenant=m.tenant and s.user_id=u.id and s.family_id=?
-                      and s.revoked_at is null and s.rotated_at is null and s.expires_at>now())
+                      and s.revoked_at is null and s.rotated_at is null and s.expires_at>now()
+                      and s.credential_version=coalesce((select i.credential_version from login_identities i where i.id=u.login_identity_id),0))
                 """, tenant, user, jwt.getClaimAsString("version") == null ? -1 : Integer.valueOf(jwt.getClaimAsString("version")), family);
         if (membership == null) throw ApiError.unauthorized();
         request.setAttribute("almach.emailVerified", membership.get("emailVerifiedAt") != null);

@@ -72,6 +72,20 @@ class CompanyService {
         return scope.companies(context).stream().filter(item -> id.equals(item.get("id"))).findFirst().orElseThrow(ApiError::missing);
     }
 
+    @Transactional
+    void archive(UUID id) {
+        var context = scope.account();
+        if (!scope.accountAdmin(context)) throw ApiError.forbidden();
+        store.require("select id from accounts where id=? for update", context.tenant());
+        var company = scope.company(context, id, "companies.read", null);
+        var archived = store.row("""
+                update companies set status='ARCHIVED',updated_at=now()
+                where tenant=? and id=? and status='ACTIVE' and not is_primary returning id
+                """, company.tenant(), id);
+        if (archived == null) throw ApiError.conflict("O workspace principal não pode ser excluído.");
+        audit.record(company, "ARCHIVE", "COMPANY", id);
+    }
+
     Map<String, Object> create(UUID tenant, UUID owner, UUID userId, IdentityRequests.CompanyInput input, boolean primary) {
         var company = store.insert("companies", tenant, owner, null, "legal_name", input.legalName().strip(),
                 "trade_name", clean(input.tradeName()), "document_type", clean(input.documentType()),

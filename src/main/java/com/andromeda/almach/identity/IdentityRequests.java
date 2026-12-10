@@ -25,9 +25,12 @@ public final class IdentityRequests {
                            @NotNull @Valid CompanyInput company) {
     }
 
-    public record Login(@NotBlank @Size(max = 96) String workspaceSlug,
+    public record Login(@Size(max = 96) String workspaceSlug,
                         @NotBlank @Email @Size(max = 254) String email,
                         @NotBlank @Size(max = 72) String password) {
+    }
+
+    public record SelectAccount(@NotBlank @Size(max = 96) String selectionToken, @NotNull UUID accountId) {
     }
 
     public record Refresh(@NotBlank @Size(max = 96) String workspaceSlug,

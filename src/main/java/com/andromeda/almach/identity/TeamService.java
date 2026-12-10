@@ -111,8 +111,9 @@ class TeamService {
         if (invitation == null) throw ApiError.bad("Convite expirado ou inválido.");
         String email = (String) invitation.get("email");
         var user = store.row("""
-                select u.id,u.password_hash,u.session_version,u.status,m.status as membership_status
-                from users u join accounts_users m on m.user_id=u.id where u.tenant=? and u.normalized_email=?
+                select u.id,u.session_version,u.status,m.status as membership_status
+                from users u join accounts_users m on m.user_id=u.id
+                where u.tenant=? and u.normalized_email=?
                 """, workspace.id(), email);
         UUID company = (UUID) invitation.get("companyId");
         if (user == null) {
@@ -124,7 +125,7 @@ class TeamService {
             user = auth.createUser(workspace, input.fullName(), email, input.password(), "MEMBER", true);
         } else {
             if (!"ACTIVE".equals(user.get("status")) || !"ACTIVE".equals(user.get("membershipStatus"))
-                    || !auth.validPassword(input.password(), user.get("passwordHash").toString()))
+                    || !auth.validPassword(input.password(), (UUID) user.get("id")))
                 throw ApiError.unauthorized();
             store.update("update users set email_verified_at=coalesce(email_verified_at,now()),updated_at=now() where tenant=? and id=?",
                     workspace.id(), user.get("id"));

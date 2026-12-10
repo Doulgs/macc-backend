@@ -32,7 +32,7 @@ class IdentityController {
     Map<String, Object> branding(HttpServletRequest request) {
         var result = brand.resolve(request);
         result.remove("id");
-        result.put("loginOptions", Map.of("workspaceSlugRequired", true));
+        result.put("loginOptions", Map.of("workspaceSlugRequired", false));
         return result;
     }
 
@@ -45,9 +45,16 @@ class IdentityController {
     }
 
     @PostMapping("/auth/login")
-    AuthService.Session login(@Valid @RequestBody Login body, HttpServletRequest request) {
+    Object login(@Valid @RequestBody Login body, HttpServletRequest request) {
         limits.take(request, "login", AuthService.normalizedEmail(body.email()), 8);
-        return auth.login(body, request);
+        var result = auth.login(body, request);
+        return result.session() != null ? result.session() : result;
+    }
+
+    @PostMapping("/auth/select-account")
+    AuthService.Session selectAccount(@Valid @RequestBody SelectAccount body, HttpServletRequest request) {
+        limits.take(request, "select-account", body.selectionToken(), 8);
+        return auth.selectAccount(body, request);
     }
 
     @PostMapping("/auth/refresh")
@@ -109,6 +116,12 @@ class IdentityController {
     @PatchMapping("/companies/{id}")
     Map<String, Object> patchCompany(@PathVariable UUID id, @Valid @RequestBody CompanyPatch input) {
         return companies.update(id, input);
+    }
+
+    @DeleteMapping("/companies/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void archiveCompany(@PathVariable UUID id) {
+        companies.archive(id);
     }
 
     @GetMapping({"/users", "/memberships"})
