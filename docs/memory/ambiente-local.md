@@ -51,10 +51,23 @@ docker compose --profile production up -d --build --wait production
 Em uma instalação de produção existente, configure `PRODUCTION_POSTGRES_VOLUME`
 e `POSTGRES_DB` com os nomes do volume e do banco atuais antes de subir.
 
-A porta padrão da API de produção é `18091`. Configure a origem pública
-e o SMTP real antes de publicar. Para voltar ao debug, remova o container
-de produção com `docker compose --profile production rm -sf production`
-e suba o perfil de debug novamente.
+A API roda no container `almach` e usa o PostgreSQL do container
+`almach-postgres`. A porta padrão da API é `18091`. O Compose monta
+o mesmo volume de produção usado na instalação anterior.
+
+Para usar a API em container com Redis, Centrifugo, Nginx e Mailpit em uma
+instalação local, crie também os volumes de Redis e Mailpit descritos acima:
+
+```sh
+SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_AUTH=false SMTP_STARTTLS=false \
+  SMTP_FROM=hourtech@example.test docker compose --profile debug --profile production \
+  up -d --build --wait production redis mailpit nginx
+```
+
+Configure a origem pública e o SMTP real antes de publicar. Para voltar ao
+debug, pare a API e o banco de produção com
+`docker compose --profile production stop production postgres-production`
+e suba o perfil debug.
 
 ## Dados fictícios para demonstração
 

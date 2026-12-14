@@ -6,8 +6,9 @@ API REST para empresas, equipe, finanças, orçamento, vendas, relatórios e aut
 Usa Java 21, Spring Boot 4, Gradle, Flyway e PostgreSQL 18.
 
 O `compose.yml` oferece os perfis `debug` e `production`. Em debug, o
-IntelliJ executa a API localmente e o Docker roda PostgreSQL e Mailpit em
-um único container. Em produção, API e PostgreSQL rodam no container. Veja [Ambiente local e Debug](docs/memory/ambiente-local.md).
+IntelliJ executa a API localmente, e o Docker roda PostgreSQL, Redis, Mailpit,
+Centrifugo e Nginx em containers separados. No perfil production, a API
+e o PostgreSQL também rodam em containers separados. Veja [Ambiente local e Debug](docs/memory/ambiente-local.md).
 
 O contrato da API está em [OpenAPI](docs/openapi.yaml). Em debug, a interface
 interativa fica em `/swagger-ui.html`. Use `./gradlew check bootJar` para
