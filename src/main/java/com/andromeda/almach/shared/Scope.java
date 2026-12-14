@@ -111,7 +111,7 @@ public class Scope {
 
     public List<Map<String, Object>> workspaces(Context account) {
         return store.rows("""
-                select c.id,c.legal_name,c.trade_name,c.document_type,c.document as document_number,c.currency,c.timezone,
+                select c.id,c.legal_name,c.trade_name,c.document_type,c.document as document_number,c.currency,c.timezone,c.decimal_places,
                        c.is_primary,c.status,uc.workspace_role as role
                 from workspaces c join workspace_members uc on uc.workspace_id=c.id
                 where c.tenant=? and uc.user_id=? and c.status='ACTIVE' and uc.status='ACTIVE'

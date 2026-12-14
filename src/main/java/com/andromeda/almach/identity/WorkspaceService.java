@@ -71,10 +71,10 @@ class WorkspaceService {
         store.require("""
                         update workspaces set legal_name=coalesce(?,legal_name),trade_name=coalesce(?,trade_name),
                             document_type=coalesce(?,document_type),document=coalesce(?,document),
-                            timezone=coalesce(?,timezone),updated_at=now()
+                            timezone=coalesce(?,timezone),decimal_places=coalesce(?,decimal_places),updated_at=now()
                         where tenant=? and id=? and status='ACTIVE' returning id
                         """, clean(patch.legalName()), clean(patch.tradeName()), patch.documentType() == null ? null : patch.documentType().name(), document(patch.documentType(), patch.documentNumber()),
-                patch.timezone() == null ? null : zone(patch.timezone()), context.tenant(), id);
+                patch.timezone() == null ? null : zone(patch.timezone()), patch.decimalPlaces(), context.tenant(), id);
         audit.record(context, "UPDATE", "WORKSPACE", id);
         return scope.workspaces(context).stream().filter(item -> id.equals(item.get("id"))).findFirst().orElseThrow(ApiError::missing);
     }

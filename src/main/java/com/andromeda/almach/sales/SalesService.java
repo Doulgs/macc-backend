@@ -85,29 +85,49 @@ class SalesService {
         return row;
     }
 
+    List<Map<String, String>> catalogUnits() {
+        scope.workspace("catalog.read", FEATURE);
+        return Arrays.stream(CatalogUnit.values())
+                .map(unit -> Map.of("id", unit.name(), "name", unit.label()))
+                .toList();
+    }
+
+    private String catalogUnit(Scope.Context context, UUID id, String input) {
+        if (input == null || input.isBlank()) return CatalogUnit.UN.name();
+        String code = input.strip();
+        var unit = CatalogUnit.fromCode(code);
+        if (unit.isPresent()) return unit.get().name();
+        // Existing free-text units can be kept when editing a legacy record.
+        if (id != null && code.equals(records.find("catalog_items", context, id, false).get("unit"))) return code;
+        throw ApiError.invalid("Selecione uma unidade de medida disponível.");
+    }
+
     Map<String, Object> catalog(UUID id, SalesController.Catalog input) {
         var context = scope.workspace("catalog.write", FEATURE);
         scope.validateWorkspace(context, input.workspaceId());
         BigDecimal price = Money.unit(input.basePrice());
         String sku = input.sku() == null || input.sku().isBlank() ? null : input.sku().strip();
-        String unit = input.unit() == null || input.unit().isBlank() ? "UN" : input.unit().strip();
+        String unit = catalogUnit(context, id, input.unit());
         if (input.supplierId() != null) records.find("suppliers", context, input.supplierId(), false);
-        List<Object> fiscal = input.fiscal().values("");
+        List<String> columns = new ArrayList<>(CatalogFiscal.COLUMNS);
+        columns.addAll(CatalogDetails.COLUMNS);
+        List<Object> values = new ArrayList<>(input.fiscal().values(""));
+        values.addAll(input.details().values());
         Map<String, Object> row;
         if (id == null) {
             List<Object> pairs = new ArrayList<>(List.of("name", input.name().strip(), "kind", input.kind(), "unit", unit,
-                    "base_price", price));
+                    "base_price", price, "status", input.status() == null ? "ACTIVE" : input.status()));
             pairs.addAll(Arrays.asList("sku", sku, "icon", "".equals(input.icon()) ? null : input.icon(),
                     "color", "".equals(input.color()) ? null : input.color()));
-            for (int index = 0; index < CatalogFiscal.COLUMNS.size(); index++) {
-                pairs.add(CatalogFiscal.COLUMNS.get(index));
-                pairs.add(fiscal.get(index));
+            for (int index = 0; index < columns.size(); index++) {
+                pairs.add(columns.get(index));
+                pairs.add(values.get(index));
             }
             row = store.insert("catalog_items", context, pairs.toArray());
         } else {
-            List<Object> args = new ArrayList<>(fiscal);
+            List<Object> args = new ArrayList<>(values);
             args.addAll(List.of(context.tenant(), context.workspaceId(), id));
-            store.require("update catalog_items set " + String.join("=?,", CatalogFiscal.COLUMNS)
+            store.require("update catalog_items set " + String.join("=?,", columns)
                     + "=? where tenant=? and workspace_id=? and id=? returning id", args.toArray());
             row = store.require("""
                     update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),

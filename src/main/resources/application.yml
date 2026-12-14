@@ -70,6 +70,13 @@ almach:
   mail-key: ${ALMACH_MAIL_KEY:}
   dev-mode: ${ALMACH_DEV_MODE:false}
   require-email-verification: ${ALMACH_REQUIRE_EMAIL_VERIFICATION:true}
+  # S3-compatible object storage (Backblaze B2). Empty values disable uploads.
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:}
+    bucket: ${STORAGE_BUCKET:}
+    access-key-id: ${STORAGE_ACCESS_KEY_ID:}
+    secret-access-key: ${STORAGE_SECRET_ACCESS_KEY:}
 ---
 spring:
   config:

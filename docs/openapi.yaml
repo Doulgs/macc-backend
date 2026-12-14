@@ -1801,6 +1801,29 @@ paths:
                 additionalProperties: {}
       security:
       - bearerAuth: []
+  /api/v1/catalog-items/units:
+    get:
+      operationId: catalogUnits
+      summary: Lista as unidades de medida do catálogo
+      responses:
+        '200':
+          description: Unidades disponíveis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id:
+                      type: string
+                      description: Sigla da unidade, como UN.
+                    name:
+                      type: string
+                      description: Nome da unidade, como Unidade.
+        '403':
+          description: Acesso restrito
   /api/v1/catalog-items:
     get:
       tags:
@@ -3514,6 +3537,28 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SupplierInput'}}}}
       responses:
         "200": {description: Fornecedor atualizado, content: {application/json: {schema: {type: object}}}}
+  /api/v1/catalog-items/{id}/image:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [catalog-image-controller]
+      operationId: getCatalogImage
+      description: URL assinada (10 min) da imagem do item no bucket privado. 404 sem imagem; 503 sem armazenamento configurado. Requer `catalog.read`.
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogImageUrl'}}}}
+    put:
+      tags: [catalog-image-controller]
+      operationId: putCatalogImage
+      description: Substitui a imagem do item. `data` em base64, até 512 KB; tipo lido da assinatura do arquivo (JPG, PNG ou WebP). Requer `catalog.write`.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogImageUpload'}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogImageUrl'}}}}
+    delete:
+      tags: [catalog-image-controller]
+      operationId: deleteCatalogImage
+      description: Remove a imagem do item. Requer `catalog.write`.
+      responses:
+        "204": {description: No Content}
   /api/v1/catalog-items/import/preview:
     parameters:
     - {name: X-Workspace-Id, in: header, schema: {type: string}}
@@ -3564,6 +3609,17 @@ components:
         state: {type: string, pattern: '^[A-Za-z]{2}$'}
         notes: {type: string}
         status: {type: string, pattern: ACTIVE|ARCHIVED}
+    CatalogImageUpload:
+      type: object
+      properties:
+        data: {type: string, description: 'Imagem em base64, até 512 KB'}
+      required: [data]
+    CatalogImageUrl:
+      type: object
+      properties:
+        url: {type: string}
+        expiresAt: {type: string, format: date-time}
+      required: [url, expiresAt]
     CatalogImportItem:
       type: object
       required: [name, kind, basePrice]
@@ -4258,6 +4314,21 @@ components:
         issRate: {type: string, description: '0 a 100'}
         supplierCode: {type: string, maxLength: 60}
         supplierId: {type: string}
+        complement: {type: string, maxLength: 160}
+        packaging: {type: string, maxLength: 40, description: 'Espécie da embalagem, ex.: Caixa'}
+        grossWeight: {type: string, description: 'Peso bruto em kg, até 3 casas'}
+        netWeight: {type: string, description: 'Peso líquido em kg, até 3 casas'}
+        volumeFactor: {type: string, description: 'Maior que zero, até 4 casas'}
+        originalCode: {type: string, maxLength: 60}
+        manufacturerCode: {type: string, maxLength: 60}
+        commissionPercent: {type: string, description: '0 a 100'}
+        freightAmount: {type: string, description: 'Frete unitário, até 4 casas'}
+        supplierPrice: {type: string, description: 'Preço de tabela do fornecedor, até 4 casas'}
+        supplierPriceDate: {type: string, format: date}
+        costPriceDate: {type: string, format: date, description: 'Data do último custo (costPrice)'}
+        costFactor: {type: string, description: 'Multiplicador do custo, maior que zero'}
+        costFactorDate: {type: string, format: date}
+        imageKey: {type: string, readOnly: true, description: 'Presente quando o item tem imagem; use GET /catalog-items/{id}/image'}
       required:
       - basePrice
       - kind
@@ -4557,6 +4628,10 @@ components:
     WorkspacePatch:
       type: object
       properties:
+        decimalPlaces:
+          type: integer
+          minimum: 0
+          maximum: 4
         legalName:
           type: string
           maxLength: 160

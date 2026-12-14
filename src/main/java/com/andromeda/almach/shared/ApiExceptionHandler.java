@@ -52,7 +52,7 @@ public class ApiExceptionHandler {
             return response.getBody();
         }
         LOGGER.error("Unexpected request failure ({}) trace={}", error.getClass().getSimpleName(),
-                request.getAttribute("traceId"));
+                request.getAttribute("traceId"), error);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Falha inesperada.", request);
     }
 

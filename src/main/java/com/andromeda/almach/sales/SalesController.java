@@ -73,6 +73,11 @@ class SalesController {
         return profiles.save(id, section, itemId, input);
     }
 
+    @GetMapping("/catalog-items/units")
+    List<Map<String, String>> catalogUnits() {
+        return sales.catalogUnits();
+    }
+
     @PostMapping("/catalog-items")
     @ResponseStatus(HttpStatus.CREATED)
     Object catalog(@Valid @RequestBody Catalog input) {
@@ -120,10 +125,21 @@ class SalesController {
                    @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color,
                    String costPrice, String marginPercent, String barcode, String ncm, String cest, String cfop,
                    String origin, String icmsRate, String ipiRate, String pisRate, String cofinsRate, String issRate,
-                   UUID supplierId, @Size(max = 60) String supplierCode) {
+                   UUID supplierId, @Size(max = 60) String supplierCode,
+                   @Size(max = 160) String complement, @Size(max = 40) String packaging, String grossWeight,
+                   String netWeight, String volumeFactor, @Size(max = 60) String originalCode,
+                   @Size(max = 60) String manufacturerCode, String commissionPercent, String freightAmount,
+                   String supplierPrice, String supplierPriceDate, String costPriceDate, String costFactor,
+                   String costFactorDate) {
         CatalogFiscal fiscal() {
             return new CatalogFiscal(costPrice, marginPercent, barcode, ncm, cest, cfop, origin, icmsRate, ipiRate,
                     pisRate, cofinsRate, issRate, supplierId, supplierCode);
+        }
+
+        CatalogDetails details() {
+            return new CatalogDetails(complement, packaging, grossWeight, netWeight, volumeFactor, originalCode,
+                    manufacturerCode, commissionPercent, freightAmount, supplierPrice, supplierPriceDate,
+                    costPriceDate, costFactor, costFactorDate);
         }
     }
 

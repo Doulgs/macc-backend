@@ -16,7 +16,8 @@ public final class IdentityRequests {
 
     public record WorkspacePatch(@Size(max = 160) String legalName, @Size(max = 160) String tradeName,
                                DocumentType documentType, @Size(max = 32) String documentNumber,
-                               @Pattern(regexp = "BRL") String currency, @Size(max = 64) String timezone) {
+                               @Pattern(regexp = "BRL") String currency, @Size(max = 64) String timezone,
+                               @Min(0) @Max(4) Integer decimalPlaces) {
     }
 
     public record ProfilePatch(@Size(max = 160) String displayName, @Size(max = 160) String legalName,
