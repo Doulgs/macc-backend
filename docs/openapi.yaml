@@ -1397,53 +1397,6 @@ paths:
                 type: object
       security:
       - bearerAuth: []
-  /api/v1/categories/links/{type}/{id}:
-    parameters:
-    - name: type
-      in: path
-      required: true
-      schema:
-        type: string
-        enum: [financial-accounts, transactions, transfers, payables, receivables, sales, customers, catalog-items, budgets, workflows]
-    - name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        pattern: '^[0-9A-F]{32}$'
-    - name: X-Workspace-Id
-      in: header
-      schema:
-        type: string
-        pattern: '^[0-9A-F]{32}$'
-    get:
-      operationId: listRecordCategories
-      security:
-      - bearerAuth: []
-      responses:
-        "200":
-          description: Categorias disponíveis e selecionadas no workspace
-    put:
-      operationId: replaceRecordCategories
-      security:
-      - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [categoryIds]
-              properties:
-                categoryIds:
-                  type: array
-                  maxItems: 50
-                  items:
-                    type: string
-                    pattern: '^[0-9A-F]{32}$'
-      responses:
-        "204":
-          description: Vínculos atualizados
   /api/v1/categories:
     get:
       tags:
@@ -2898,6 +2851,78 @@ paths:
                 type: object
       security:
       - bearerAuth: []
+  /api/v1/customers/{id}/profile/{section}:
+    post:
+      tags: [sales-controller]
+      operationId: addCustomerProfileItem
+      security:
+      - bearerAuth: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: section, in: path, required: true, schema: {type: string, enum: [contacts, addresses, tags, attachments, interactions, mrr, objectives, milestones, opportunities]}}
+      - {name: X-Workspace-Id, in: header, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "201":
+          description: Registro salvo
+        "400":
+          description: Campos inválidos
+        "403":
+          description: Acesso restrito
+    patch:
+      tags: [sales-controller]
+      operationId: updateCustomerProfileSection
+      security:
+      - bearerAuth: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: section, in: path, required: true, schema: {type: string, enum: [profile, financial]}}
+      - {name: X-Workspace-Id, in: header, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Registro salvo
+        "400":
+          description: Campos inválidos
+        "403":
+          description: Acesso restrito
+  /api/v1/customers/{id}/profile/{section}/{itemId}:
+    patch:
+      tags: [sales-controller]
+      operationId: updateCustomerProfileItem
+      security:
+      - bearerAuth: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: section, in: path, required: true, schema: {type: string, enum: [contacts, addresses, tags, attachments, interactions, mrr, objectives, milestones, opportunities]}}
+      - {name: X-Workspace-Id, in: header, schema: {type: string}}
+      - {name: itemId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Registro salvo
+        "400":
+          description: Campos inválidos
+        "403":
+          description: Acesso restrito
   /api/v1/workspaces/{id}:
     patch:
       tags:
@@ -3392,8 +3417,93 @@ paths:
                 additionalProperties: {}
       security:
       - bearerAuth: []
+  /api/v1/dashboards/{dashboardKey}/layout:
+    parameters:
+    - {name: dashboardKey, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,99}$'}}
+    - {name: X-Workspace-Id, in: header, schema: {type: string}}
+    get:
+      tags: [dashboard-layout-controller]
+      operationId: getDashboardLayout
+      description: Layout salvo pelo usuário autenticado no workspace. `layout` é nulo quando o usuário usa o padrão.
+      security:
+      - bearerAuth: []
+      responses:
+        "200":
+          description: Layout do usuário
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardLayoutResponse'}
+        "403":
+          description: Acesso restrito
+        "404":
+          description: Dashboard inválido
+    put:
+      tags: [dashboard-layout-controller]
+      operationId: saveDashboardLayout
+      description: Cria ou substitui o layout do usuário autenticado no workspace.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout]
+              properties:
+                layout: {$ref: '#/components/schemas/DashboardLayout'}
+      responses:
+        "200":
+          description: Layout salvo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardLayoutResponse'}
+        "400":
+          description: Layout inválido
+        "403":
+          description: Acesso restrito
+    delete:
+      tags: [dashboard-layout-controller]
+      operationId: resetDashboardLayout
+      description: Remove o layout salvo, restaurando o padrão.
+      security:
+      - bearerAuth: []
+      responses:
+        "204":
+          description: Layout padrão restaurado
+        "403":
+          description: Acesso restrito
 components:
   schemas:
+    DashboardLayout:
+      type: object
+      additionalProperties: false
+      required: [columns, widgets]
+      properties:
+        columns: {type: integer, minimum: 1, maximum: 48}
+        widgets:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, x, y, w, h]
+            properties:
+              id: {type: string, pattern: '^[A-Za-z0-9:_-]{1,120}$'}
+              x: {type: integer, minimum: 0}
+              y: {type: integer, minimum: 0, maximum: 10000}
+              w: {type: integer, minimum: 1}
+              h: {type: integer, minimum: 1, maximum: 200}
+        hidden: {type: array, maxItems: 200, items: {type: string}}
+        shown: {type: array, maxItems: 200, items: {type: string}}
+    DashboardLayoutResponse:
+      type: object
+      properties:
+        dashboardKey: {type: string}
+        layout:
+          oneOf: [{$ref: '#/components/schemas/DashboardLayout'}, {type: 'null'}]
+        version: {type: integer}
+        updatedAt: {type: [string, 'null'], format: date-time}
     FeatureInput:
       type: object
       properties:
@@ -3870,6 +3980,9 @@ components:
     Customer:
       type: object
       properties:
+        personType:
+          type: string
+          enum: [INDIVIDUAL, COMPANY]
         name:
           type: string
           maxLength: 160
@@ -4028,7 +4141,6 @@ components:
           maxLength: 500
           minLength: 0
       required:
-      - categoryId
       - limitAmount
     Write:
       type: object

@@ -1,5 +1,6 @@
 package com.andromeda.almach.sales;
 
+import com.andromeda.almach.shared.ApiError;
 import com.andromeda.almach.shared.WorkspaceRecords.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -10,6 +11,7 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -17,8 +19,11 @@ import java.util.UUID;
 class SalesController {
     private final SalesService sales;
 
-    SalesController(SalesService sales) {
+    private final CustomerProfiles profiles;
+
+    SalesController(SalesService sales, CustomerProfiles profiles) {
         this.sales = sales;
+        this.profiles = profiles;
     }
 
     @GetMapping({"/customers", "/catalog-items", "/sales"})
@@ -43,6 +48,28 @@ class SalesController {
     @PatchMapping("/customers/{id}")
     Object patchCustomer(@PathVariable UUID id, @Valid @RequestBody Customer input) {
         return sales.customer(id, input);
+    }
+
+    @PatchMapping("/customers/{id}/profile/{section}")
+    Object updateProfile(@PathVariable UUID id, @PathVariable String section,
+                         @RequestBody Map<String, Object> input) {
+        if (!List.of("profile", "financial").contains(section)) throw ApiError.missing();
+        return profiles.save(id, section, null, input);
+    }
+
+    @PostMapping("/customers/{id}/profile/{section}")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object addProfileItem(@PathVariable UUID id, @PathVariable String section,
+                          @RequestBody Map<String, Object> input) {
+        if (List.of("profile", "financial").contains(section)) throw ApiError.missing();
+        return profiles.save(id, section, null, input);
+    }
+
+    @PatchMapping("/customers/{id}/profile/{section}/{itemId}")
+    Object updateProfileItem(@PathVariable UUID id, @PathVariable String section, @PathVariable UUID itemId,
+                             @RequestBody Map<String, Object> input) {
+        if (List.of("profile", "financial").contains(section)) throw ApiError.missing();
+        return profiles.save(id, section, itemId, input);
     }
 
     @PostMapping("/catalog-items")
@@ -78,10 +105,11 @@ class SalesController {
         return pattern.substring("/api/v1/".length()).split("/", 2)[0];
     }
 
-    record Customer(@NotBlank @Size(max = 160) String name, @Size(max = 16) String documentType,
+    record Customer(@NotBlank @Size(max = 160) String name, @Pattern(regexp = "CPF|CNPJ") String documentType,
                     @Size(max = 32) String documentNumber,
                     @Email @Size(max = 254) String email, @Size(max = 40) String phone, @Size(max = 500) String address,
-                    @Pattern(regexp = "ACTIVE|ARCHIVED") String status, UUID workspaceId) {
+                    @Pattern(regexp = "ACTIVE|ARCHIVED") String status, UUID workspaceId,
+                    @Pattern(regexp = "INDIVIDUAL|COMPANY") String personType) {
     }
 
     record Catalog(@NotBlank @Size(max = 160) String name, @NotBlank @Pattern(regexp = "PRODUCT|SERVICE") String kind,

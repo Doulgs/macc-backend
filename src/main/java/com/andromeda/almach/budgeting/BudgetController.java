@@ -51,7 +51,7 @@ class BudgetController {
         return budgets.command(id, action, input);
     }
 
-    record Line(@NotNull UUID categoryId, @NotBlank String limitAmount, String alertPercentage,
+    record Line(UUID categoryId, @NotBlank String limitAmount, String alertPercentage,
                 @Size(max = 500) String notes) {
     }
 

@@ -19,12 +19,14 @@ class SalesService {
     private final WorkspaceRecords records;
     private final Idempotency idempotency;
     private final Audit audit;
-    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit) {
+    private final CustomerProfiles profiles;
+    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit, CustomerProfiles profiles) {
         this.scope = scope;
         this.store = store;
         this.records = records;
         this.idempotency = idempotency;
         this.audit = audit;
+        this.profiles = profiles;
     }
 
     @Transactional(readOnly = true)
@@ -57,19 +59,25 @@ class SalesService {
         var context = scope.workspace("customer.write", FEATURE);
         scope.validateWorkspace(context, input.workspaceId());
         String document = normalizeDocument(input.documentNumber());
-        String type = input.documentType() == null && document != null
-                ? (document.length() == 11 ? "CPF" : "CNPJ") : input.documentType();
+        String documentType = document == null ? null : document.length() == 11 ? "CPF" : "CNPJ";
+        if (documentType != null && input.documentType() != null && !documentType.equals(input.documentType()))
+            throw ApiError.bad("O tipo de documento precisa corresponder ao número informado.");
+        String type = input.documentType() == null ? documentType : input.documentType();
         String email = input.email() == null || input.email().isBlank() ? null : input.email().strip().toLowerCase(Locale.ROOT);
+        String personType = type == null ? input.personType() : "CPF".equals(type) ? "INDIVIDUAL" : "COMPANY";
+        if (input.personType() != null && !input.personType().equals(personType))
+            throw ApiError.bad("O tipo de pessoa precisa corresponder ao documento cadastrado.");
         Map<String, Object> row;
         if (id == null) {
             row = store.insert("customers", context, "name", input.name().strip(), "document_type", type,
-                    "document_number", document, "email", email, "phone", input.phone(), "address", input.address());
+                    "document_number", document, "email", email, "phone", input.phone(), "address", input.address(),
+                    "person_type", personType);
         } else {
             row = store.require("""
                             update customers set name=?,document_type=?,document_number=?,email=?,phone=?,address=?,
-                                status=coalesce(?,status),updated_at=now()
+                                status=coalesce(?,status),person_type=coalesce(?,person_type),updated_at=now()
                             where tenant=? and workspace_id=? and id=? returning *
-                            """, input.name().strip(), type, document, email, input.phone(), input.address(), input.status(),
+                            """, input.name().strip(), type, document, email, input.phone(), input.address(), input.status(), personType,
                     context.tenant(), context.workspaceId(), id);
         }
         audit.record(context, id == null ? "CREATE" : "UPDATE", "CUSTOMER", (UUID) row.get("id"));
@@ -237,6 +245,7 @@ class SalesService {
                     where tenant=? and workspace_id=? and customer_id=? order by due_date desc,id desc limit 20
                     """, context.tenant(), context.workspaceId(), id));
         }
+        profiles.enrich(customer, context, id);
         return customer;
     }
 
