@@ -1,5 +1,6 @@
 package com.andromeda.almach.sales;
 
+import com.andromeda.almach.purchasing.CatalogFiscal;
 import com.andromeda.almach.shared.ApiError;
 import com.andromeda.almach.shared.WorkspaceRecords.Filter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -116,7 +117,14 @@ class SalesController {
                    @Size(max = 60) String sku, @Size(max = 24) String unit, @NotBlank String basePrice,
                    @Pattern(regexp = "BRL") String currency, @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
                    UUID workspaceId, @Size(max = 64) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*|^$") String icon,
-                   @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color) {
+                   @Pattern(regexp = "#[0-9A-Fa-f]{6}|^$") String color,
+                   String costPrice, String marginPercent, String barcode, String ncm, String cest, String cfop,
+                   String origin, String icmsRate, String ipiRate, String pisRate, String cofinsRate, String issRate,
+                   UUID supplierId, @Size(max = 60) String supplierCode) {
+        CatalogFiscal fiscal() {
+            return new CatalogFiscal(costPrice, marginPercent, barcode, ncm, cest, cfop, origin, icmsRate, ipiRate,
+                    pisRate, cofinsRate, issRate, supplierId, supplierCode);
+        }
     }
 
     record Item(UUID catalogItemId, @Size(max = 240) String description, @NotBlank String quantity,

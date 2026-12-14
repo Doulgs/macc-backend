@@ -1,5 +1,6 @@
 package com.andromeda.almach.sales;
 
+import com.andromeda.almach.purchasing.CatalogFiscal;
 import com.andromeda.almach.shared.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,13 +91,24 @@ class SalesService {
         BigDecimal price = Money.unit(input.basePrice());
         String sku = input.sku() == null || input.sku().isBlank() ? null : input.sku().strip();
         String unit = input.unit() == null || input.unit().isBlank() ? "UN" : input.unit().strip();
+        if (input.supplierId() != null) records.find("suppliers", context, input.supplierId(), false);
+        List<Object> fiscal = input.fiscal().values("");
         Map<String, Object> row;
         if (id == null) {
-            row = store.insert("catalog_items", context, "name", input.name().strip(), "kind", input.kind(), "sku", sku,
-                    "unit", unit, "base_price", price,
-                    "icon", "".equals(input.icon()) ? null : input.icon(),
-                    "color", "".equals(input.color()) ? null : input.color());
+            List<Object> pairs = new ArrayList<>(List.of("name", input.name().strip(), "kind", input.kind(), "unit", unit,
+                    "base_price", price));
+            pairs.addAll(Arrays.asList("sku", sku, "icon", "".equals(input.icon()) ? null : input.icon(),
+                    "color", "".equals(input.color()) ? null : input.color()));
+            for (int index = 0; index < CatalogFiscal.COLUMNS.size(); index++) {
+                pairs.add(CatalogFiscal.COLUMNS.get(index));
+                pairs.add(fiscal.get(index));
+            }
+            row = store.insert("catalog_items", context, pairs.toArray());
         } else {
+            List<Object> args = new ArrayList<>(fiscal);
+            args.addAll(List.of(context.tenant(), context.workspaceId(), id));
+            store.require("update catalog_items set " + String.join("=?,", CatalogFiscal.COLUMNS)
+                    + "=? where tenant=? and workspace_id=? and id=? returning id", args.toArray());
             row = store.require("""
                     update catalog_items set name=?,kind=?,sku=?,unit=?,base_price=?,status=coalesce(?,status),
                         icon=case when cast(? as text) is null then icon else nullif(?, '') end,
