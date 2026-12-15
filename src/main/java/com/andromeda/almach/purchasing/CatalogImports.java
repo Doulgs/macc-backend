@@ -1,5 +1,6 @@
 package com.andromeda.almach.purchasing;
 
+import com.andromeda.almach.sales.CatalogStock;
 import com.andromeda.almach.shared.ApiError;
 import com.andromeda.almach.shared.Audit;
 import com.andromeda.almach.shared.Idempotency;
@@ -31,9 +32,11 @@ class CatalogImports {
     private final Suppliers suppliers;
     private final Audit audit;
     private final Idempotency idempotency;
+    private final CatalogStock stock;
 
     CatalogImports(Scope scope, SqlStore store, WorkspaceRecords records, Suppliers suppliers, Audit audit,
-                   Idempotency idempotency) {
+                   Idempotency idempotency, CatalogStock stock) {
+        this.stock = stock;
         this.scope = scope;
         this.store = store;
         this.records = records;
@@ -44,13 +47,14 @@ class CatalogImports {
 
     record Request(UUID supplierId, @Valid SupplierInput supplier,
                    @Pattern(regexp = "UPDATE|SKIP") String existing,
+                   @Pattern(regexp = "[0-9]{44}") String invoiceKey,
                    @NotEmpty @Size(max = MAX_ITEMS) List<@Valid Item> items) {
     }
 
     record Item(@Size(max = 160) String name, @Pattern(regexp = "PRODUCT|SERVICE") String kind, @Size(max = 60) String sku,
                 @Size(max = 24) String unit, String basePrice, String costPrice, String marginPercent, String barcode,
                 String ncm, String cest, String cfop, String origin, String icmsRate, String ipiRate, String pisRate,
-                String cofinsRate, String issRate, @Size(max = 60) String supplierCode) {
+                String cofinsRate, String issRate, @Size(max = 60) String supplierCode, Integer invoiceLine, String receivedQuantity) {
     }
 
     Map<String, Object> run(Request input, String key) {
@@ -97,6 +101,16 @@ class CatalogImports {
             }
             var values = values(item, supplierId, sku, label);
             var match = match(context, supplierId, item);
+            if (input.invoiceKey() != null) {
+                if (!"PRODUCT".equals(item.kind()) || item.invoiceLine() == null || item.invoiceLine() <= 0)
+                    throw ApiError.invalid(label + "Linha de NF-e inválida para entrada de estoque.");
+                if (match != null) {
+                    var existingItem = records.find("catalog_items", context, (UUID) match.get("id"), true);
+                    if (!"PRODUCT".equals(existingItem.get("kind"))
+                            || !values.get("unit").equals(existingItem.get("unit")))
+                        throw ApiError.conflict(label + "A unidade da NF-e deve corresponder à unidade do produto.");
+                }
+            }
             String action;
             UUID id;
             if (match == null) {
@@ -122,6 +136,8 @@ class CatalogImports {
                 skipped++;
             }
             if (!"SKIPPED".equals(action)) audit.record(context, action.equals("CREATED") ? "CREATE" : "UPDATE", "CATALOG_ITEM", id);
+            if (input.invoiceKey() != null)
+                stock.receiveInvoice(context, id, input.invoiceKey(), item.invoiceLine(), item.receivedQuantity(), item.costPrice());
             results.add(Map.of("index", index, "id", id, "action", action));
         }
         audit.record(context, "IMPORT", "CATALOG_ITEM", null);

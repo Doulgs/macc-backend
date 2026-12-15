@@ -19,10 +19,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 class SalesController {
     private final SalesService sales;
+    private final CatalogStock stock;
 
     private final CustomerProfiles profiles;
 
-    SalesController(SalesService sales, CustomerProfiles profiles) {
+    SalesController(SalesService sales, CustomerProfiles profiles, CatalogStock stock) {
+        this.stock = stock;
         this.sales = sales;
         this.profiles = profiles;
     }
@@ -78,6 +80,36 @@ class SalesController {
         return sales.catalogUnits();
     }
 
+    @GetMapping("/catalog-items/{id}/stock")
+    Object stock(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
+                 @RequestParam(defaultValue = "10") int size) {
+        return stock.list(id, page, size);
+    }
+
+    @GetMapping("/catalog-items/{id}/history")
+    Object catalogHistory(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page) {
+        return stock.history(id, page);
+    }
+
+    @PostMapping("/catalog-items/{id}/stock")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object receiveStock(@PathVariable UUID id, @Valid @RequestBody CatalogStock.Receipt input,
+                        @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return stock.receive(id, input, key);
+    }
+
+    @PatchMapping("/catalog-items/{id}/stock/{entryId}")
+    Object updateStockEntry(@PathVariable UUID id, @PathVariable UUID entryId,
+                            @Valid @RequestBody CatalogStock.Receipt input) {
+        return stock.updateEntry(id, entryId, input);
+    }
+
+    @DeleteMapping("/catalog-items/{id}/stock/{entryId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteStockEntry(@PathVariable UUID id, @PathVariable UUID entryId) {
+        stock.deleteEntry(id, entryId);
+    }
+
     @PostMapping("/catalog-items")
     @ResponseStatus(HttpStatus.CREATED)
     Object catalog(@Valid @RequestBody Catalog input) {
@@ -88,6 +120,13 @@ class SalesController {
     Object patchCatalog(@PathVariable UUID id, @Valid @RequestBody Catalog input) {
         return sales.catalog(id, input);
     }
+
+    @PatchMapping("/catalog-items/{id}/status")
+    Object patchProductStatus(@PathVariable UUID id, @Valid @RequestBody ProductStatus input) {
+        return sales.setProductStatus(id, input.status());
+    }
+
+    record ProductStatus(@NotBlank @Pattern(regexp = "ACTIVE|ARCHIVED") String status) {}
 
     @PostMapping("/sales")
     @ResponseStatus(HttpStatus.CREATED)
@@ -130,7 +169,10 @@ class SalesController {
                    String netWeight, String volumeFactor, @Size(max = 60) String originalCode,
                    @Size(max = 60) String manufacturerCode, String commissionPercent, String freightAmount,
                    String supplierPrice, String supplierPriceDate, String costPriceDate, String costFactor,
-                   String costFactorDate) {
+                   String costFactorDate, String discountPercent, String discountAmount, String icmsCst,
+                   String icmsBaseReduction, String ipiCst, String ipiFrameworkCode, String pisCst, String cofinsCst,
+                   String icmsSt, String icmsStMarkup, String icmsStRate, String fcpStRate, String taxClassCode,
+                   String cbsRate, String ibsRate) {
         CatalogFiscal fiscal() {
             return new CatalogFiscal(costPrice, marginPercent, barcode, ncm, cest, cfop, origin, icmsRate, ipiRate,
                     pisRate, cofinsRate, issRate, supplierId, supplierCode);
@@ -140,6 +182,12 @@ class SalesController {
             return new CatalogDetails(complement, packaging, grossWeight, netWeight, volumeFactor, originalCode,
                     manufacturerCode, commissionPercent, freightAmount, supplierPrice, supplierPriceDate,
                     costPriceDate, costFactor, costFactorDate);
+        }
+
+        CatalogTaxes taxes() {
+            return new CatalogTaxes(discountPercent, discountAmount, icmsCst, icmsBaseReduction, ipiCst,
+                    ipiFrameworkCode, pisCst, cofinsCst, icmsSt, icmsStMarkup, icmsStRate, fcpStRate, taxClassCode,
+                    cbsRate, ibsRate);
         }
     }
 

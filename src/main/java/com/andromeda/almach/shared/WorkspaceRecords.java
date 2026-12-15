@@ -24,7 +24,10 @@ public class WorkspaceRecords {
 
     public Map<String, Object> active(String table, Scope.Context context, UUID id) {
         var result = find(table, context, id, false);
-        if (!"ACTIVE".equals(result.get("status"))) throw ApiError.conflict("O registro está arquivado.");
+        if (!"ACTIVE".equals(result.get("status"))) {
+            throw ApiError.conflict("catalog_items".equals(table) && "PRODUCT".equals(result.get("kind"))
+                    ? "O produto está desativado." : "O registro está arquivado.");
+        }
         return result;
     }
 

@@ -16,12 +16,14 @@ class SalesService {
     private static final String FEATURE = "SALES";
     private static final String SALES = "sales";
     private final Scope scope;
+    private final CatalogStock stock;
     private final SqlStore store;
     private final WorkspaceRecords records;
     private final Idempotency idempotency;
     private final Audit audit;
     private final CustomerProfiles profiles;
-    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit, CustomerProfiles profiles) {
+    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit, CustomerProfiles profiles, CatalogStock stock) {
+        this.stock = stock;
         this.scope = scope;
         this.store = store;
         this.records = records;
@@ -35,8 +37,7 @@ class SalesService {
         return switch (resource) {
             case "customers" ->
                     records.list(scope.workspace("customer.read", FEATURE), filter, "customers", "r.*", "name", null);
-            case "catalog-items" ->
-                    records.list(scope.workspace("catalog.read", FEATURE), filter, "catalog_items", "r.*", "name", null);
+            case "catalog-items" -> catalogList(filter);
             case SALES -> records.list(scope.workspace("sales.read", FEATURE), filter, SALES,
                     "r.*, (select c.name from customers c where c.id=r.customer_id) as customer_name", "sale_number", "sale_date");
             default -> throw ApiError.missing();
@@ -85,11 +86,46 @@ class SalesService {
         return row;
     }
 
+    private PageResponse<Map<String, Object>> catalogList(WorkspaceRecords.Filter filter) {
+        var context = scope.workspace("catalog.read", FEATURE);
+        if (!"PRODUCT".equals(filter.kind())) {
+            return records.list(context, filter, "catalog_items", "r.*", "name", null);
+        }
+        var result = records.list(context, filter, "catalog_items", """
+                r.*, (select sum(e.remaining_quantity)
+                      from catalog_stock_entries e
+                      where e.tenant=r.tenant and e.workspace_id=r.workspace_id
+                        and e.catalog_item_id=r.id) as stock_balance,
+                    (select e.unit_cost from catalog_stock_entries e
+                     where e.tenant=r.tenant and e.workspace_id=r.workspace_id and e.catalog_item_id=r.id
+                     order by e.entry_date desc,e.created_at desc,e.id desc limit 1) as latest_stock_cost
+                """, "name", null);
+        for (var row : result.items()) {
+            if (row.get("latestStockCost") != null) row.put("costPrice", row.get("latestStockCost"));
+            String code = (String) row.get("unit");
+            row.put("unitLabel", CatalogUnit.fromCode(code).map(CatalogUnit::label).orElse(code));
+        }
+        return result;
+    }
+
     List<Map<String, String>> catalogUnits() {
         scope.workspace("catalog.read", FEATURE);
         return Arrays.stream(CatalogUnit.values())
                 .map(unit -> Map.of("id", unit.name(), "name", unit.label()))
                 .toList();
+    }
+
+    Map<String, Object> setProductStatus(UUID id, String status) {
+        var context = scope.workspace("catalog.write", FEATURE);
+        var current = records.find("catalog_items", context, id, true);
+        if (!"PRODUCT".equals(current.get("kind"))) throw ApiError.missing();
+        if (status.equals(current.get("status"))) return current;
+        var updated = store.require("""
+                update catalog_items set status=?,updated_at=now()
+                where tenant=? and workspace_id=? and id=? returning *
+                """, status, context.tenant(), context.workspaceId(), id);
+        audit.record(context, "UPDATE", "CATALOG_ITEM", id);
+        return updated;
     }
 
     private String catalogUnit(Scope.Context context, UUID id, String input) {
@@ -111,8 +147,10 @@ class SalesService {
         if (input.supplierId() != null) records.find("suppliers", context, input.supplierId(), false);
         List<String> columns = new ArrayList<>(CatalogFiscal.COLUMNS);
         columns.addAll(CatalogDetails.COLUMNS);
+        columns.addAll(CatalogTaxes.COLUMNS);
         List<Object> values = new ArrayList<>(input.fiscal().values(""));
         values.addAll(input.details().values());
+        values.addAll(input.taxes().values());
         Map<String, Object> row;
         if (id == null) {
             List<Object> pairs = new ArrayList<>(List.of("name", input.name().strip(), "kind", input.kind(), "unit", unit,
@@ -203,6 +241,7 @@ class SalesService {
 
     private Map<String, Object> confirm(Scope.Context context, Map<String, Object> sale, UUID id) {
         if (!"DRAFT".equals(sale.get("status"))) throw ApiError.conflict("Somente rascunhos podem ser confirmados.");
+        stock.consume(context, id);
         int count = (Integer) sale.get("installmentCount");
         int interval = (Integer) sale.get("intervalDays");
         LocalDate first = (LocalDate) sale.get("firstDueDate");
@@ -240,6 +279,7 @@ class SalesService {
                 update receivables set status='CANCELED',outstanding_amount=0,updated_at=now()
                 where tenant=? and workspace_id=? and sale_id=?
                 """, context.tenant(), context.workspaceId(), id);
+        if ("CONFIRMED".equals(sale.get("status"))) stock.reverse(context, id);
         audit.record(context, "CANCEL", "SALE", id);
         return detail(context, store.require("""
                 update sales set status='CANCELED',version=version+1,updated_at=now()

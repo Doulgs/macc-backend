@@ -4328,6 +4328,21 @@ components:
         costPriceDate: {type: string, format: date, description: 'Data do último custo (costPrice)'}
         costFactor: {type: string, description: 'Multiplicador do custo, maior que zero'}
         costFactorDate: {type: string, format: date}
+        discountPercent: {type: string, description: 'Desconto sobre o preço de venda, 0 a 100'}
+        discountAmount: {type: string, description: 'Valor do desconto por unidade, até 4 casas'}
+        icmsCst: {type: string, pattern: '^[0-9]{2}$'}
+        icmsBaseReduction: {type: string, description: 'Redução da base do ICMS, 0 a 100'}
+        ipiCst: {type: string, pattern: '^[0-9]{2}$'}
+        ipiFrameworkCode: {type: string, pattern: '^[0-9]{3}$', description: 'Código de enquadramento do IPI (cEnq)'}
+        pisCst: {type: string, pattern: '^[0-9]{2}$'}
+        cofinsCst: {type: string, pattern: '^[0-9]{2}$'}
+        icmsSt: {type: string, enum: ['true', 'false'], description: 'Produto sujeito a ICMS ST; a resposta traz boolean'}
+        icmsStMarkup: {type: string, description: 'MVA do ICMS ST, 0 a 1000'}
+        icmsStRate: {type: string, description: '0 a 100'}
+        fcpStRate: {type: string, description: '0 a 100'}
+        taxClassCode: {type: string, pattern: '^[0-9]{6}$', description: 'cClassTrib do IBS/CBS'}
+        cbsRate: {type: string, description: '0 a 100'}
+        ibsRate: {type: string, description: '0 a 100'}
         imageKey: {type: string, readOnly: true, description: 'Presente quando o item tem imagem; use GET /catalog-items/{id}/image'}
       required:
       - basePrice
