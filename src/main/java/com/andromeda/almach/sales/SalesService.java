@@ -57,6 +57,14 @@ class SalesService {
         };
     }
 
+    @Transactional(readOnly = true)
+    Map<String, Object> defaultConsumer() {
+        var context = scope.workspace("customer.read", FEATURE);
+        return store.require("""
+                select * from customers where tenant=? and workspace_id=? and is_default_consumer
+                """, context.tenant(), context.workspaceId());
+    }
+
     Map<String, Object> customer(UUID id, SalesController.Customer input) {
         var context = scope.workspace("customer.write", FEATURE);
         scope.validateWorkspace(context, input.workspaceId());
@@ -75,6 +83,9 @@ class SalesService {
                     "document_number", document, "email", email, "phone", input.phone(), "address", input.address(),
                     "person_type", personType);
         } else {
+            var existing = records.find("customers", context, id, true);
+            if (Boolean.TRUE.equals(existing.get("isDefaultConsumer")))
+                throw ApiError.conflict("O consumidor padrão é reservado a vendas sem identificação.");
             row = store.require("""
                             update customers set name=?,document_type=?,document_number=?,email=?,phone=?,address=?,
                                 status=coalesce(?,status),person_type=coalesce(?,person_type),updated_at=now()
@@ -196,8 +207,17 @@ class SalesService {
         for (SalesController.Item inputItem : input.items()) items.add(item(context, inputItem));
         BigDecimal subtotal = sum(items.stream().map(Item::gross).toList());
         BigDecimal discounts = sum(items.stream().map(Item::discount).toList());
-        BigDecimal total = sum(items.stream().map(Item::total).toList());
+        BigDecimal surcharges = sum(items.stream().map(Item::surcharge).toList());
+        BigDecimal itemsTotal = sum(items.stream().map(Item::total).toList());
         BigDecimal taxes = input.taxTotal() == null ? BigDecimal.ZERO : Money.amount(input.taxTotal(), true);
+        BigDecimal orderDiscount = optionalAmount(input.orderDiscount());
+        BigDecimal orderSurcharge = optionalAmount(input.orderSurcharge());
+        BigDecimal freight = optionalAmount(input.freightAmount());
+        BigDecimal otherCharges = optionalAmount(input.otherCharges());
+        if (orderDiscount.compareTo(itemsTotal) > 0) throw ApiError.invalid("O desconto excede o total dos produtos.");
+        BigDecimal total = itemsTotal.subtract(orderDiscount).add(orderSurcharge).add(freight).add(otherCharges);
+        List<SalesController.SaleTender> payments = input.payments() == null ? List.of() : input.payments();
+        Tender tender = tender(payments, total);
         if (total.compareTo(BigDecimal.valueOf(input.installmentCount(), 2)) < 0) {
             throw ApiError.invalid("O total não é suficiente para gerar parcelas de pelo menos um centavo.");
         }
@@ -208,23 +228,34 @@ class SalesService {
             LocalDate date = LocalDate.now(records.timezone(context));
             sale = store.insert(SALES, context, "customer_id", input.customerId(), "sale_number", nextNumber(context, date.getYear()),
                     "sale_date", date, "subtotal", subtotal, "discount_total", discounts, "tax_total", taxes, "total", total,
-                    "installment_count", input.installmentCount(), "first_due_date", input.firstDueDate(), "interval_days", interval);
+                    "installment_count", input.installmentCount(), "first_due_date", input.firstDueDate(), "interval_days", interval,
+                    "surcharge_total", surcharges, "order_discount", orderDiscount, "order_surcharge", orderSurcharge,
+                    "freight_amount", freight, "other_charges", otherCharges, "paid_total", tender.paid(), "change_amount", tender.change());
             id = (UUID) sale.get("id");
             audit.record(context, "CREATE", "SALE", id);
         } else {
             sale = store.require("""
                             update sales set customer_id=?,subtotal=?,discount_total=?,tax_total=?,total=?,installment_count=?,
-                                first_due_date=?,interval_days=?,version=version+1,updated_at=now()
+                                first_due_date=?,interval_days=?,surcharge_total=?,order_discount=?,order_surcharge=?,
+                                freight_amount=?,other_charges=?,paid_total=?,change_amount=?,version=version+1,updated_at=now()
                             where tenant=? and workspace_id=? and id=? and version=? returning *
                             """, input.customerId(), subtotal, discounts, taxes, total, input.installmentCount(), input.firstDueDate(), interval,
+                    surcharges, orderDiscount, orderSurcharge, freight, otherCharges, tender.paid(), tender.change(),
                     context.tenant(), context.workspaceId(), id, input.version());
             store.update("delete from sale_items where tenant=? and workspace_id=? and sale_id=?", context.tenant(), context.workspaceId(), id);
+            store.update("delete from sale_payments where tenant=? and workspace_id=? and sale_id=?", context.tenant(), context.workspaceId(), id);
             audit.record(context, "UPDATE", "SALE", id);
         }
         for (Item item : items) {
             store.insert("sale_items", context, "sale_id", id, "catalog_item_id", item.catalogItem(),
                     "description_snapshot", item.description(), "unit_snapshot", item.unit(), "quantity", item.quantity(),
-                    "unit_price", item.price(), "discount_amount", item.discount(), "line_total", item.total());
+                    "unit_price", item.price(), "discount_amount", item.discount(), "surcharge_amount", item.surcharge(),
+                    "line_total", item.total());
+        }
+        int sequence = 0;
+        for (SalesController.SaleTender payment : payments) {
+            store.insert("sale_payments", context, "sale_id", id, "sequence", ++sequence, "method", payment.method(),
+                    "amount", Money.amount(payment.amount(), false));
         }
         return detail(context, sale);
     }
@@ -298,11 +329,12 @@ class SalesService {
         BigDecimal price = item.unitPrice() == null
                 ? (catalog == null ? null : SqlStore.decimal(catalog, "basePrice")) : Money.unit(item.unitPrice());
         if (price == null) throw ApiError.bad("Informe o preço unitário.");
-        BigDecimal discount = item.discountAmount() == null ? BigDecimal.ZERO : Money.amount(item.discountAmount(), true);
+        BigDecimal discount = optionalAmount(item.discountAmount());
+        BigDecimal surcharge = optionalAmount(item.surchargeAmount());
         BigDecimal gross = Money.round(quantity.multiply(price));
         if (discount.compareTo(gross) > 0) throw ApiError.invalid("O desconto excede o valor do item.");
         return new Item(item.catalogItemId(), description.strip(), catalog == null ? "UN" : catalog.get("unit").toString(),
-                quantity, price, discount, gross, gross.subtract(discount));
+                quantity, price, discount, surcharge, gross, gross.subtract(discount).add(surcharge));
     }
 
     private Map<String, Object> customerDetail(Scope.Context context, UUID id) {
@@ -327,6 +359,9 @@ class SalesService {
                 String.class, context.tenant(), context.workspaceId(), sale.get("customerId")));
         sale.put("items", store.rows("""
                 select *,description_snapshot as description from sale_items where tenant=? and workspace_id=? and sale_id=? order by id
+                """, context.tenant(), context.workspaceId(), id));
+        sale.put("tenders", store.rows("""
+                select sequence,method,amount from sale_payments where tenant=? and workspace_id=? and sale_id=? order by sequence
                 """, context.tenant(), context.workspaceId(), id));
         sale.put("installments", store.rows("""
                 select i.*,r.status,r.outstanding_amount from sale_installments i join receivables r on r.id=i.receivable_id
@@ -369,7 +404,32 @@ class SalesService {
         return amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    private BigDecimal optionalAmount(String input) {
+        return input == null || input.isBlank() ? BigDecimal.ZERO : Money.amount(input, true);
+    }
+
+    /**
+     * Sums the tenders received at the counter and works out the change. Only cash gives change, so the
+     * overpayment cannot exceed the cash received. A sale with no tenders keeps the receivables flow.
+     */
+    private Tender tender(List<SalesController.SaleTender> payments, BigDecimal total) {
+        if (payments.isEmpty()) return new Tender(BigDecimal.ZERO, BigDecimal.ZERO);
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal cash = BigDecimal.ZERO;
+        for (SalesController.SaleTender payment : payments) {
+            BigDecimal amount = Money.amount(payment.amount(), false);
+            paid = paid.add(amount);
+            if ("CASH".equals(payment.method())) cash = cash.add(amount);
+        }
+        BigDecimal change = paid.subtract(total).max(BigDecimal.ZERO);
+        if (change.compareTo(cash) > 0) throw ApiError.invalid("Somente pagamentos em dinheiro podem gerar troco.");
+        return new Tender(paid, change);
+    }
+
+    private record Tender(BigDecimal paid, BigDecimal change) {
+    }
+
     private record Item(UUID catalogItem, String description, String unit, BigDecimal quantity, BigDecimal price,
-                        BigDecimal discount, BigDecimal gross, BigDecimal total) {
+                        BigDecimal discount, BigDecimal surcharge, BigDecimal gross, BigDecimal total) {
     }
 }

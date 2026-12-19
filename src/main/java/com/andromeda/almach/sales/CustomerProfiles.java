@@ -102,8 +102,11 @@ class CustomerProfiles {
             if (!scope.permissions(context).containsAll(Set.of("financial.read", "financial.write")) ||
                     !scope.features(context).contains("FINANCIAL_CORE")) throw ApiError.forbidden();
         }
-        var customer = store.require("select id,document_type from customers where " + OWNER + " and id=? for update",
+        var customer = store.require("select id,document_type,is_default_consumer from customers where " + OWNER + " and id=? for update",
                 context.tenant(), context.owner(), context.workspaceId(), customerId);
+
+        if (section == Section.PROFILE && Boolean.TRUE.equals(customer.get("isDefaultConsumer")))
+            throw ApiError.conflict("O consumidor padrão é reservado a vendas sem identificação.");
 
         var values = new LinkedHashMap<String, Object>();
         input.forEach((key, raw) -> {

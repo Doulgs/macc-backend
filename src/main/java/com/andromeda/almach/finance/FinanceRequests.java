@@ -53,7 +53,7 @@ final class FinanceRequests {
 
     record Transfer(@NotNull UUID sourceAccountId, @NotNull UUID destinationAccountId,
                     @NotBlank String amount, @NotNull LocalDate effectiveDate,
-                    @Size(max = 240) String description, UUID workspaceId) {
+                    @NotBlank @Size(max = 240) String description, UUID workspaceId) {
     }
 
     record Obligation(@Size(max = 160) String supplierName, UUID customerId,

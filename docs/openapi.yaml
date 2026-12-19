@@ -2811,6 +2811,29 @@ paths:
                 type: object
       security:
       - bearerAuth: []
+  /api/v1/customers/default-consumer:
+    get:
+      tags:
+      - sales-controller
+      operationId: defaultConsumer
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
+          alho, seleciona o workspace padrão autorizado."
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
   /api/v1/customers/{id}:
     get:
       tags:
@@ -3794,13 +3817,14 @@ components:
         description:
           type: string
           maxLength: 240
-          minLength: 0
+          minLength: 1
         workspaceId:
           type: string
           pattern: '^[0-9A-F]{32}$'
       required:
       - amount
       - destinationAccountId
+      - description
       - effectiveDate
       - sourceAccountId
     Entry:
@@ -3868,8 +3892,23 @@ components:
           type: string
         discountAmount:
           type: string
+        surchargeAmount:
+          type: string
       required:
       - quantity
+    SaleTender:
+      type: object
+      description: Forma de pagamento recebida no balcão.
+      properties:
+        method:
+          type: string
+          pattern: CREDIT_CARD|DEBIT_CARD|CASH|STORE_CREDIT|PIX|COUPON|COURTESY|OTHER
+        amount:
+          type: string
+          minLength: 1
+      required:
+      - amount
+      - method
     Sale:
       type: object
       properties:
@@ -3904,6 +3943,20 @@ components:
         workspaceId:
           type: string
           pattern: '^[0-9A-F]{32}$'
+        orderDiscount:
+          type: string
+        orderSurcharge:
+          type: string
+        freightAmount:
+          type: string
+        otherCharges:
+          type: string
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaleTender"
+          maxItems: 20
+          minItems: 0
       required:
       - customerId
       - firstDueDate

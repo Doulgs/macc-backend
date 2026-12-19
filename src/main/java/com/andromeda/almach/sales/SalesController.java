@@ -37,6 +37,11 @@ class SalesController {
         return sales.list(resource(request), new Filter(page, size, q, status, startDate, endDate, sort, null, null, null, kind));
     }
 
+    @GetMapping("/customers/default-consumer")
+    Object defaultConsumer() {
+        return sales.defaultConsumer();
+    }
+
     @GetMapping({"/customers/{id}", "/catalog-items/{id}", "/sales/{id}"})
     Object get(HttpServletRequest request, @PathVariable UUID id) {
         return sales.get(resource(request), id);
@@ -192,13 +197,19 @@ class SalesController {
     }
 
     record Item(UUID catalogItemId, @Size(max = 240) String description, @NotBlank String quantity,
-                String unitPrice, String discountAmount) {
+                String unitPrice, String discountAmount, String surchargeAmount) {
+    }
+
+    /** A tender received at the counter; methods match the sale_payments check constraint. */
+    record SaleTender(@NotNull @Pattern(regexp = "CREDIT_CARD|DEBIT_CARD|CASH|STORE_CREDIT|PIX|COUPON|COURTESY|OTHER") String method,
+                   @NotBlank String amount) {
     }
 
     record Sale(@NotNull UUID customerId, @NotNull @Size(min = 1, max = 200) List<@NotNull @Valid Item> items,
                 @NotNull @Min(1) @Max(36) Integer installmentCount, @NotNull LocalDate firstDueDate,
                 @Min(1) @Max(365) Integer intervalDays, String taxTotal, @PositiveOrZero Integer version,
-                UUID workspaceId) {
+                UUID workspaceId, String orderDiscount, String orderSurcharge, String freightAmount, String otherCharges,
+                @Size(max = 20) List<@NotNull @Valid SaleTender> payments) {
     }
 
     record Command(@PositiveOrZero Integer version, @Size(max = 240) String reason) {

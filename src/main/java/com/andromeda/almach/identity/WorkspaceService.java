@@ -90,6 +90,7 @@ class WorkspaceService {
             throw ApiError.conflict("O workspace principal não pode ser excluído.");
         }
         try {
+            store.update("delete from customers where tenant=? and workspace_id=? and is_default_consumer", context.tenant(), id);
             store.update("delete from categories where tenant=? and workspace_id=?", context.tenant(), id);
             store.update("delete from workspace_members where tenant=? and workspace_id=?", context.tenant(), id);
             store.update("delete from workspaces where tenant=? and id=?", context.tenant(), id);
@@ -107,6 +108,10 @@ class WorkspaceService {
         UUID id = (UUID) workspace.get("id");
         store.insert("workspace_members", tenant, owner, id, "user_id", userId, "workspace_role", "OWNER");
         scope.bind(tenant, owner, id);
+        var consumer = store.insert("customers", tenant, owner, id, "name", "Consumidor",
+                "person_type", "INDIVIDUAL", "is_default_consumer", true);
+        audit.record(new Scope.Context(tenant, owner, userId, id, "OWNER", "OWNER"),
+                "CREATE", "CUSTOMER", (UUID) consumer.get("id"));
         store.update("""
                 insert into categories (tenant,tenant_owner,workspace_id,name,kind)
                 values (?,?,?,'Vendas','INCOME'), (?,?,?,'Serviços','INCOME'), (?,?,?,'Operacional','EXPENSE'),

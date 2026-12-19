@@ -260,7 +260,7 @@ class FinanceService {
             }
             ledger.checkDate(context, input.effectiveDate());
             BigDecimal amount = Money.amount(input.amount(), false);
-            String description = input.description() == null || input.description().isBlank() ? "Transferência interna" : input.description().strip();
+            String description = input.description().strip();
             var entry = ledger.entry(context, "TRANSFER", description, amount, input.effectiveDate(),
                     "CONFIRMED", null, null, "TRANSFER", null, null);
             UUID transaction = (UUID) entry.get("id");

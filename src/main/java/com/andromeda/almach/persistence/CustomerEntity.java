@@ -38,6 +38,9 @@ public class CustomerEntity extends BaseEntity {
     @Column(name = "address", length = 500)
     private String address;
 
+    @Column(name = "is_default_consumer", nullable = false)
+    private boolean defaultConsumer;
+
     @Column(name = "status", nullable = false, length = 32)
     private String status;
 }
