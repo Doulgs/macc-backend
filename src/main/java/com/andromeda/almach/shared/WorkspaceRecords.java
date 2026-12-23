@@ -43,8 +43,20 @@ public class WorkspaceRecords {
         List<Object> args = new ArrayList<>(List.of(context.tenant(), context.workspaceId()));
         if (filter.q() != null && !filter.q().isBlank()) {
             if (filter.q().length() > 160) throw ApiError.bad("Busca muito longa.");
-            where.append(" and r.").append(searchField).append(" ilike ?");
-            args.add("%" + filter.q().strip() + "%");
+            String term = filter.q().strip();
+            String digits = term.replaceAll("\\D", "");
+            if (table.equals("customer_details") && !digits.isEmpty()) {
+                // The counter finds a customer by name, CPF/CNPJ or phone, whatever punctuation was typed or stored.
+                where.append(" and (r.").append(searchField).append(" ilike ?")
+                        .append(" or regexp_replace(coalesce(r.document_number,''),'\\D','','g') like ?")
+                        .append(" or regexp_replace(coalesce(r.phone,''),'\\D','','g') like ?)");
+                args.add("%" + term + "%");
+                args.add("%" + digits + "%");
+                args.add("%" + digits + "%");
+            } else {
+                where.append(" and r.").append(searchField).append(" ilike ?");
+                args.add("%" + term + "%");
+            }
         }
         if (filter.status() != null && !filter.status().isBlank()) {
             if (filter.status().equals("OVERDUE") && List.of("payables", "receivables").contains(table)) {

@@ -39,6 +39,15 @@ public class WorkspaceEntity extends BaseEntity {
     @Column(name = "document_country", length = 2)
     private String documentCountry;
 
+    @Column(name = "state_registration", length = 32)
+    private String stateRegistration;
+
+    @Column(name = "municipal_registration", length = 32)
+    private String municipalRegistration;
+
+    @Column(name = "cnae", length = 16)
+    private String cnae;
+
     @Column(name = "email", length = 254)
     private String email;
 

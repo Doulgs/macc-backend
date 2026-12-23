@@ -23,12 +23,6 @@ public class CustomerEntity extends BaseEntity {
     @Column(name = "name", nullable = false, length = 160)
     private String name;
 
-    @Column(name = "document_type", length = 16)
-    private String documentType;
-
-    @Column(name = "document_number", length = 32)
-    private String documentNumber;
-
     @Column(name = "email", length = 254)
     private String email;
 

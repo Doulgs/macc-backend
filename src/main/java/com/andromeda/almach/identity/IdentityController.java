@@ -118,6 +118,11 @@ class IdentityController {
         return workspaces.create(input);
     }
 
+    @GetMapping("/workspaces/{id}")
+    Map<String, Object> getWorkspace(@PathVariable UUID id) {
+        return workspaces.detail(id);
+    }
+
     @PatchMapping("/workspaces/{id}")
     Map<String, Object> patchWorkspace(@PathVariable UUID id, @Valid @RequestBody WorkspacePatch input) {
         return workspaces.update(id, input);

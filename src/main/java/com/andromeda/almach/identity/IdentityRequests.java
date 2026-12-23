@@ -17,7 +17,17 @@ public final class IdentityRequests {
     public record WorkspacePatch(@Size(max = 160) String legalName, @Size(max = 160) String tradeName,
                                DocumentType documentType, @Size(max = 32) String documentNumber,
                                @Pattern(regexp = "BRL") String currency, @Size(max = 64) String timezone,
-                               @Min(0) @Max(4) Integer decimalPlaces) {
+                               @Min(0) @Max(4) Integer decimalPlaces,
+                               @Pattern(regexp = "|INDIVIDUAL|LEGAL_ENTITY") String personType,
+                               @Size(max = 1000) String description, @Email @Size(max = 254) String email,
+                               @Size(max = 32) String phoneNumber, @Size(max = 6) String phoneCountryCode,
+                               @Size(max = 500) String website, @Pattern(regexp = "|[A-Za-z]{2}") String country,
+                               @Size(max = 100) String state, @Size(max = 120) String city,
+                               @Size(max = 24) String postalCode, @Size(max = 160) String street,
+                               @Size(max = 24) String streetNumber, @Size(max = 120) String neighborhood,
+                               @Size(max = 160) String addressComplement,
+                               @Size(max = 32) String stateRegistration, @Size(max = 32) String municipalRegistration,
+                               @Size(max = 16) String cnae) {
     }
 
     public record ProfilePatch(@Size(max = 160) String displayName, @Size(max = 160) String legalName,

@@ -33,10 +33,10 @@ class CustomerProfiles {
 
     private enum Section {
         PROFILE("customers", "",
-                "person_type trade_name identity_document state_registration municipal_registration birth_date foundation_date avatar_url notes billing_email mobile_phone whatsapp website preferred_contact_channel source segment assigned_user_id classification lifecycle_stage inactive_reason marketing_opt_in contact_cadence_days relationship_points risk_points"),
+                "name email phone address status document_number person_type trade_name identity_document state_registration municipal_registration birth_date foundation_date avatar_url notes billing_email mobile_phone whatsapp website preferred_contact_channel source segment assigned_user_id classification lifecycle_stage inactive_reason marketing_opt_in contact_cadence_days relationship_points risk_points"),
         CONTACTS("customer_contacts", "name", "name role email phone whatsapp decision_role influence sentiment sponsor"),
         ADDRESSES("customer_addresses", "label type", "label type zip_code street number complement neighborhood city state country latitude longitude is_primary"),
-        FINANCIAL("customer_financials", "", "credit_limit default_discount preferred_payment_method payment_term preferred_due_day allow_credit financial_blocked financial_notes minimum_mrr"),
+        FINANCIAL("customer_financial_settings", "", "credit_limit default_discount preferred_payment_method payment_term preferred_due_day allow_credit financial_blocked financial_notes minimum_mrr"),
         ATTACHMENTS("customer_attachments", "name url", "name url description"),
         INTERACTIONS("customer_interactions", "occurred_at channel description", "occurred_at channel description"),
         MRR("customer_mrr_entries", "period_start amount", "period_start amount billed_amount"),
@@ -87,7 +87,7 @@ class CustomerProfiles {
                     select f.id,f.credit_limit,f.default_discount,f.preferred_payment_method,
                         f.payment_term_id,t.name as payment_term,f.preferred_due_day,
                         f.allow_credit,f.financial_blocked,f.financial_notes,f.minimum_mrr
-                    from customer_financials f left join customer_payment_terms t
+                    from customer_financial_settings f left join customer_payment_terms t
                         on t.id=f.payment_term_id and t.tenant=f.tenant
                         and t.tenant_owner=f.tenant_owner and t.workspace_id=f.workspace_id
                     where f.tenant=? and f.tenant_owner=? and f.workspace_id=? and f.customer_id=?
@@ -102,10 +102,11 @@ class CustomerProfiles {
             if (!scope.permissions(context).containsAll(Set.of("financial.read", "financial.write")) ||
                     !scope.features(context).contains("FINANCIAL_CORE")) throw ApiError.forbidden();
         }
-        var customer = store.require("select id,document_type,is_default_consumer from customers where " + OWNER + " and id=? for update",
+        var customer = store.require("select id,person_type,is_default_consumer from customers where " + OWNER + " and id=? for update",
                 context.tenant(), context.owner(), context.workspaceId(), customerId);
 
-        if (section == Section.PROFILE && Boolean.TRUE.equals(customer.get("isDefaultConsumer")))
+        if (section == Section.PROFILE && Boolean.TRUE.equals(customer.get("isDefaultConsumer")) &&
+                !Set.of("email", "phone", "billingEmail", "mobilePhone", "whatsapp", "website", "preferredContactChannel").containsAll(input.keySet()))
             throw ApiError.conflict("O consumidor padrão é reservado a vendas sem identificação.");
 
         var values = new LinkedHashMap<String, Object>();
@@ -118,19 +119,11 @@ class CustomerProfiles {
                 (itemId == null || values.containsKey(column)) && values.get(column) == null)) {
             throw ApiError.bad("Preencha os campos obrigatórios.");
         }
-        if (section == Section.PROFILE && values.containsKey("person_type")) {
-            Object type = values.get("person_type");
-            Object document = customer.get("documentType");
-            if (("CPF".equals(document) && !"INDIVIDUAL".equals(type)) ||
-                    ("CNPJ".equals(document) && !"COMPANY".equals(type))) {
-                throw ApiError.bad("O tipo de pessoa precisa corresponder ao documento cadastrado.");
-            }
-        }
         Map<String, Object> saved;
         if (section == Section.TAGS) {
             saved = saveTag(context, customerId, itemId, (String) values.get("name"));
         } else if (section == Section.PROFILE) {
-            saved = update(section.table, values, context, "id=?", customerId);
+            saved = saveProfile(context, customerId, customer, values);
         } else {
             if (section == Section.ADDRESSES && Boolean.TRUE.equals(values.get("is_primary"))) {
                 store.update("update customer_addresses set is_primary=false,updated_at=now() where " + OWNER +
@@ -146,7 +139,7 @@ class CustomerProfiles {
                             """, context.tenant(), context.owner(), context.workspaceId(), term).get("id"));
                 }
                 store.update("""
-                        insert into customer_financials (tenant, tenant_owner, workspace_id, customer_id)
+                        insert into customer_financial_settings (tenant, tenant_owner, workspace_id, customer_id)
                         values (?,?,?,?) on conflict (customer_id) do nothing
                         """, context.tenant(), context.owner(), context.workspaceId(), customerId);
                 saved = update(section.table, values, context, "customer_id=?", customerId);
@@ -160,6 +153,43 @@ class CustomerProfiles {
         }
         audit.record(context, "UPDATE_" + section.name(), "CUSTOMER", customerId);
         return saved;
+    }
+
+    private Map<String, Object> saveProfile(Scope.Context context, UUID id, Map<String, Object> customer,
+                                            Map<String, Object> values) {
+        if (values.containsKey("name") && values.get("name") == null) throw ApiError.bad("Informe o nome do cliente.");
+        if (values.containsKey("status") && !List.of("ACTIVE", "ARCHIVED").contains(Objects.toString(values.get("status"), "")))
+            throw ApiError.bad("Situação inválida.");
+        var existing = store.require("select * from customer_details where " + OWNER + " and id=?",
+                context.tenant(), context.owner(), context.workspaceId(), id);
+        var documents = new LinkedHashMap<String, Object>();
+        for (String column : List.of("document_number", "identity_document", "state_registration", "municipal_registration")) {
+            if (values.containsKey(column)) documents.put(column, values.remove(column));
+        }
+        if (documents.containsKey("document_number")) {
+            String number = SalesService.normalizeDocument((String) documents.get("document_number"));
+            documents.put("document_number", number);
+            documents.put("document_type", number == null ? null : number.length() == 11 ? "CPF" : "CNPJ");
+        }
+        Object type = documents.getOrDefault("document_type", existing.get("documentType"));
+        Object person = values.getOrDefault("person_type", customer.get("personType"));
+        if (("CPF".equals(type) && !"INDIVIDUAL".equals(person)) ||
+                ("CNPJ".equals(type) && !"COMPANY".equals(person))) {
+            throw ApiError.bad("O tipo de pessoa precisa corresponder ao documento cadastrado.");
+        }
+        if (type != null && !Set.of("CPF", "CNPJ").contains(type)) throw ApiError.bad("Tipo de documento inválido.");
+        if (!values.isEmpty()) update("customers", values, context, "id=?", id);
+        else if (!documents.isEmpty()) store.update("update customers set updated_at=now() where " + OWNER + " and id=?",
+                context.tenant(), context.owner(), context.workspaceId(), id);
+        if (!documents.isEmpty()) {
+            store.update("""
+                    insert into customer_documents (tenant, tenant_owner, workspace_id, customer_id)
+                    values (?,?,?,?) on conflict (customer_id) do nothing
+                    """, context.tenant(), context.owner(), context.workspaceId(), id);
+            update("customer_documents", documents, context, "customer_id=?", id);
+        }
+        return store.require("select * from customer_details where " + OWNER + " and id=?",
+                context.tenant(), context.owner(), context.workspaceId(), id);
     }
 
     private Map<String, Object> update(String table, Map<String, Object> values, Scope.Context context,
@@ -221,7 +251,16 @@ class CustomerProfiles {
             }
             if (Set.of("email", "billing_email").contains(column) && !value.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))
                 throw new IllegalArgumentException();
-            if (value.length() > 4000) throw new IllegalArgumentException();
+            int maxLength = switch (column) {
+                case "name" -> 160;
+                case "email", "billing_email" -> 254;
+                case "phone", "mobile_phone", "whatsapp" -> 40;
+                case "address" -> 500;
+                case "document_number", "identity_document", "state_registration", "municipal_registration" -> 32;
+                default -> 4000;
+            };
+            if (value.length() > maxLength) throw new IllegalArgumentException();
+            if (Set.of("email", "billing_email").contains(column)) return value.toLowerCase(Locale.ROOT);
             return value;
         } catch (IllegalArgumentException | DateTimeParseException error) {
             throw ApiError.bad("Valor inválido para " + apiKey(column) + ".");

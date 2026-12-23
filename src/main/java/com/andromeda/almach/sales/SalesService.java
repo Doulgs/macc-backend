@@ -36,7 +36,7 @@ class SalesService {
     Object list(String resource, WorkspaceRecords.Filter filter) {
         return switch (resource) {
             case "customers" ->
-                    records.list(scope.workspace("customer.read", FEATURE), filter, "customers", "r.*", "name", null);
+                    records.list(scope.workspace("customer.read", FEATURE), filter, "customer_details", "r.*", "name", null);
             case "catalog-items" -> catalogList(filter);
             case SALES -> records.list(scope.workspace("sales.read", FEATURE), filter, SALES,
                     "r.*, (select c.name from customers c where c.id=r.customer_id) as customer_name", "sale_number", "sale_date");
@@ -61,7 +61,7 @@ class SalesService {
     Map<String, Object> defaultConsumer() {
         var context = scope.workspace("customer.read", FEATURE);
         return store.require("""
-                select * from customers where tenant=? and workspace_id=? and is_default_consumer
+                select * from customer_details where tenant=? and workspace_id=? and is_default_consumer
                 """, context.tenant(), context.workspaceId());
     }
 
@@ -79,22 +79,76 @@ class SalesService {
             throw ApiError.bad("O tipo de pessoa precisa corresponder ao documento cadastrado.");
         Map<String, Object> row;
         if (id == null) {
-            row = store.insert("customers", context, "name", input.name().strip(), "document_type", type,
-                    "document_number", document, "email", email, "phone", input.phone(), "address", input.address(),
+            row = store.insert("customers", context, "name", input.name().strip(), "email", email, "phone", input.phone(), "address", input.address(),
                     "person_type", personType);
         } else {
             var existing = records.find("customers", context, id, true);
             if (Boolean.TRUE.equals(existing.get("isDefaultConsumer")))
                 throw ApiError.conflict("O consumidor padrão é reservado a vendas sem identificação.");
             row = store.require("""
-                            update customers set name=?,document_type=?,document_number=?,email=?,phone=?,address=?,
+                            update customers set name=?,email=?,phone=?,address=?,
                                 status=coalesce(?,status),person_type=coalesce(?,person_type),updated_at=now()
                             where tenant=? and workspace_id=? and id=? returning *
-                            """, input.name().strip(), type, document, email, input.phone(), input.address(), input.status(), personType,
+                            """, input.name().strip(), email, input.phone(), input.address(), input.status(), personType,
                     context.tenant(), context.workspaceId(), id);
         }
-        audit.record(context, id == null ? "CREATE" : "UPDATE", "CUSTOMER", (UUID) row.get("id"));
-        return row;
+        UUID customerId = (UUID) row.get("id");
+        store.update("""
+                insert into customer_documents (tenant, tenant_owner, workspace_id, customer_id, document_type, document_number)
+                values (?,?,?,?,?,?) on conflict (customer_id) do update
+                set document_type=excluded.document_type, document_number=excluded.document_number, updated_at=now()
+                """, context.tenant(), context.owner(), context.workspaceId(), customerId, type, document);
+        audit.record(context, id == null ? "CREATE" : "UPDATE", "CUSTOMER", customerId);
+        return records.find("customer_details", context, customerId, false);
+    }
+
+    Map<String, Object> createRegistration(SalesController.CustomerRegistration input, String key) {
+        var context = scope.workspace("customer.write", FEATURE);
+        return idempotency.apply(context, "customer:registration:create", key, input, () -> {
+            if (!(input.profile().get("name") instanceof String name) || name.isBlank() || name.strip().length() > 160)
+                throw ApiError.bad("Informe o nome do cliente.");
+            Object personType = input.profile().get("personType");
+            if (!List.of("INDIVIDUAL", "COMPANY").contains(Objects.toString(personType, "")))
+                throw ApiError.bad("Informe o tipo de pessoa.");
+            var customer = store.insert("customers", context, "name", name.strip(), "person_type", personType);
+            UUID id = (UUID) customer.get("id");
+            audit.record(context, "CREATE", "CUSTOMER", id);
+            return saveRegistration(context, id, input);
+        });
+    }
+
+    Map<String, Object> updateRegistration(UUID id, SalesController.CustomerRegistration input, String key) {
+        var context = scope.workspace("customer.write", FEATURE);
+        return idempotency.apply(context, "customer:" + id + ":registration", key, input,
+                () -> saveRegistration(context, id, input));
+    }
+
+    private Map<String, Object> saveRegistration(Scope.Context context, UUID id, SalesController.CustomerRegistration input) {
+        records.find("customers", context, id, true);
+        long primaryCount = input.addresses().stream().filter(address ->
+                "true".equals(String.valueOf(address.fields().get("isPrimary")))).count();
+        if (primaryCount > 1) throw ApiError.bad("Selecione apenas um endereço principal.");
+        if (!input.profile().isEmpty()) profiles.save(id, "profile", null, input.profile());
+        saveRegistrationItems(id, "addresses", input.addresses());
+        saveRegistrationItems(id, "contacts", input.contacts());
+        var customer = records.find("customer_details", context, id, false);
+        customer.put("addresses", store.rows("""
+                select * from customer_addresses where tenant=? and tenant_owner=? and workspace_id=? and customer_id=?
+                order by is_primary desc, created_at desc, id
+                """, context.tenant(), context.owner(), context.workspaceId(), id));
+        customer.put("contacts", store.rows("""
+                select * from customer_contacts where tenant=? and tenant_owner=? and workspace_id=? and customer_id=?
+                order by created_at desc, id
+                """, context.tenant(), context.owner(), context.workspaceId(), id));
+        return customer;
+    }
+
+    private void saveRegistrationItems(UUID customerId, String section, List<SalesController.RegistrationItem> items) {
+        var ids = new HashSet<UUID>();
+        for (var item : items) {
+            if (item.id() != null && !ids.add(item.id())) throw ApiError.bad("Registro informado mais de uma vez.");
+            profiles.save(customerId, section, item.id(), item.fields());
+        }
     }
 
     private PageResponse<Map<String, Object>> catalogList(WorkspaceRecords.Filter filter) {
@@ -338,7 +392,7 @@ class SalesService {
     }
 
     private Map<String, Object> customerDetail(Scope.Context context, UUID id) {
-        var customer = records.find("customers", context, id, false);
+        var customer = records.find("customer_details", context, id, false);
         customer.put("sales", store.rows("""
                 select id,sale_number,sale_date,status,total,currency from sales
                 where tenant=? and workspace_id=? and customer_id=? order by sale_date desc,id desc limit 20
@@ -393,7 +447,7 @@ class SalesService {
         return prefix + String.format(Locale.ROOT, "%06d", sequence);
     }
 
-    private String normalizeDocument(String document) {
+    static String normalizeDocument(String document) {
         if (document == null || document.isBlank()) return null;
         String number = document.replaceAll("[. /-]", "");
         if (!number.matches("[0-9]{11}|[0-9]{14}")) throw ApiError.bad("Informe um CPF ou CNPJ válido.");

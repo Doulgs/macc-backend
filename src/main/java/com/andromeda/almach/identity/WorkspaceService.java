@@ -61,22 +61,66 @@ class WorkspaceService {
         return workspace;
     }
 
+    @Transactional(readOnly = true)
+    Map<String, Object> detail(UUID id) {
+        var context = scope.workspace("workspaces.manage", null);
+        scope.validateWorkspace(context, id);
+        return detail(context, id);
+    }
+
+    private Map<String, Object> detail(Scope.Context context, UUID id) {
+        return store.require("""
+                select id,legal_name,trade_name,person_type,document_type,document as document_number,
+                       description,email,phone_number,phone_country_code,website,country,state,city,postal_code,
+                       street,street_number,neighborhood,address_complement,state_registration,municipal_registration,
+                       cnae,currency,timezone,decimal_places,is_primary,status
+                from workspaces where tenant=? and tenant_owner=? and id=? and status='ACTIVE'
+                """, context.tenant(), context.owner(), id);
+    }
+
     @Transactional
     Map<String, Object> update(UUID id, IdentityRequests.WorkspacePatch patch) {
-        var context = scope.account();
-        if (!scope.accountAdmin(context)) throw ApiError.forbidden();
-        scope.workspace(context, id, "workspaces.read", null);
+        var account = scope.account();
+        if (!scope.accountAdmin(account)) throw ApiError.forbidden();
+        var context = scope.workspace(account, id, "workspaces.read", null);
         if (patch.legalName() != null && patch.legalName().isBlank())
             throw ApiError.bad("Nome do workspace obrigatório.");
+        boolean updateDocument = patch.documentType() != null || patch.documentNumber() != null;
+        String documentNumber = updateDocument ? document(patch.documentType(), patch.documentNumber()) : null;
         store.require("""
-                        update workspaces set legal_name=coalesce(?,legal_name),trade_name=coalesce(?,trade_name),
-                            document_type=coalesce(?,document_type),document=coalesce(?,document),
-                            timezone=coalesce(?,timezone),decimal_places=coalesce(?,decimal_places),updated_at=now()
-                        where tenant=? and id=? and status='ACTIVE' returning id
-                        """, clean(patch.legalName()), clean(patch.tradeName()), patch.documentType() == null ? null : patch.documentType().name(), document(patch.documentType(), patch.documentNumber()),
-                patch.timezone() == null ? null : zone(patch.timezone()), patch.decimalPlaces(), context.tenant(), id);
+                update workspaces set legal_name=coalesce(?,legal_name),trade_name=nullif(btrim(coalesce(?,trade_name)),''),
+                    document_type=case when ? then ? else document_type end,
+                    document=case when ? then ? else document end,
+                    person_type=nullif(coalesce(?,person_type),''),
+                    description=nullif(btrim(coalesce(?,description)),''),
+                    email=nullif(btrim(coalesce(?,email)),''),
+                    phone_number=nullif(btrim(coalesce(?,phone_number)),''),
+                    phone_country_code=nullif(btrim(coalesce(?,phone_country_code)),''),
+                    website=nullif(btrim(coalesce(?,website)),''),
+                    country=nullif(upper(btrim(coalesce(?,country))),''),
+                    state=nullif(btrim(coalesce(?,state)),''),
+                    city=nullif(btrim(coalesce(?,city)),''),
+                    postal_code=nullif(btrim(coalesce(?,postal_code)),''),
+                    street=nullif(btrim(coalesce(?,street)),''),
+                    street_number=nullif(btrim(coalesce(?,street_number)),''),
+                    neighborhood=nullif(btrim(coalesce(?,neighborhood)),''),
+                    address_complement=nullif(btrim(coalesce(?,address_complement)),''),
+                    state_registration=nullif(btrim(coalesce(?,state_registration)),''),
+                    municipal_registration=nullif(btrim(coalesce(?,municipal_registration)),''),
+                    cnae=nullif(btrim(coalesce(?,cnae)),''),
+                    timezone=coalesce(?,timezone),decimal_places=coalesce(?,decimal_places),updated_at=now()
+                where tenant=? and tenant_owner=? and id=? and status='ACTIVE' returning id
+                """, clean(patch.legalName()), patch.tradeName(),
+                updateDocument, patch.documentType() == null ? null : patch.documentType().name(),
+                updateDocument, documentNumber, patch.personType(), patch.description(), patch.email(),
+                patch.phoneNumber(), patch.phoneCountryCode(), patch.website(), patch.country(), patch.state(), patch.city(),
+                patch.postalCode(), patch.street(), patch.streetNumber(), patch.neighborhood(), patch.addressComplement(),
+                patch.stateRegistration(), patch.municipalRegistration(), patch.cnae(),
+                patch.timezone() == null ? null : zone(patch.timezone()), patch.decimalPlaces(), context.tenant(), context.owner(), id);
         audit.record(context, "UPDATE", "WORKSPACE", id);
-        return scope.workspaces(context).stream().filter(item -> id.equals(item.get("id"))).findFirst().orElseThrow(ApiError::missing);
+        var result = detail(context, id);
+        result.put("role", context.workspaceRole());
+        return result;
     }
 
     @Transactional

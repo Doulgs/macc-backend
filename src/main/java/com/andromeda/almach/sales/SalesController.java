@@ -58,6 +58,29 @@ class SalesController {
         return sales.customer(id, input);
     }
 
+    @PostMapping("/customers/registration")
+    @ResponseStatus(HttpStatus.CREATED)
+    Object createRegistration(@Valid @RequestBody CustomerRegistration input,
+                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return sales.createRegistration(input, key);
+    }
+
+    @PatchMapping("/customers/{id}/registration")
+    Object updateRegistration(@PathVariable UUID id, @Valid @RequestBody CustomerRegistration input,
+                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return sales.updateRegistration(id, input, key);
+    }
+
+    record CustomerRegistration(@NotNull Map<String, Object> profile,
+                                @NotNull @Size(max = 100) List<@NotNull @Valid RegistrationItem> addresses,
+                                @Size(max = 100) List<@NotNull @Valid RegistrationItem> contacts) {
+        CustomerRegistration {
+            if (contacts == null) contacts = List.of();
+        }
+    }
+
+    record RegistrationItem(UUID id, @NotNull Map<String, Object> fields) {}
+
     @PatchMapping("/customers/{id}/profile/{section}")
     Object updateProfile(@PathVariable UUID id, @PathVariable String section,
                          @RequestBody Map<String, Object> input) {
