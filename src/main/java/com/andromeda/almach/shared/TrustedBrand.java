@@ -45,6 +45,13 @@ public class TrustedBrand {
         return forwarded != null && forwarded.matches("[0-9A-Fa-f:.]{2,45}") ? forwarded : request.getRemoteAddr();
     }
 
+    /** Headers that keep the brand and the address of the person when the application calls its own API for them. */
+    public Map<String, String> forward(HttpServletRequest request) {
+        if (secret.length == 0) return Map.of();
+        return Map.of("X-Almach-BFF-Secret", new String(secret, StandardCharsets.UTF_8), "X-Forwarded-Host", host(request),
+                "X-Almach-Client-IP", clientAddress(request));
+    }
+
     private boolean trustedProxy(HttpServletRequest request) {
         String supplied = request.getHeader("X-Almach-BFF-Secret");
         return secret.length > 0 && supplied != null

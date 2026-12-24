@@ -3632,6 +3632,64 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SupplierInput'}}}}
       responses:
         "200": {description: Fornecedor atualizado, content: {application/json: {schema: {type: object}}}}
+  /api/v1/catalog-items/{id}/stock:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [sales-controller]
+      operationId: getCatalogStock
+      summary: Saldo e lotes de um produto
+      parameters:
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer, default: 10}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object}}}}
+      security: [{bearerAuth: []}]
+    post:
+      tags: [sales-controller]
+      operationId: receiveCatalogStock
+      summary: Registra um lote recebido
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StockReceipt'}}}}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {type: object}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/catalog-items/{id}/stock/{entryId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: entryId, in: path, required: true, schema: {type: string}}
+    patch:
+      tags: [sales-controller]
+      operationId: updateCatalogStockEntry
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StockReceipt'}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object}}}}
+      security: [{bearerAuth: []}]
+    delete:
+      tags: [sales-controller]
+      operationId: deleteCatalogStockEntry
+      responses:
+        "204": {description: No Content}
+      security: [{bearerAuth: []}]
+  /api/v1/catalog-items/{id}/history:
+    get:
+      tags: [sales-controller]
+      operationId: getCatalogHistory
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {type: object}}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/catalog-items/{id}/status:
+    patch:
+      tags: [sales-controller]
+      operationId: changeCatalogItemStatus
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [ACTIVE, ARCHIVED]}}}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object}}}}
+      security: [{bearerAuth: []}]
   /api/v1/catalog-items/{id}/image:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4444,8 +4502,227 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/RealtimeAccess'}}}
       security:
       - bearerAuth: []
+  /api/v1/assistant:
+    get:
+      tags: [assistant-controller]
+      operationId: getAssistant
+      summary: Situação da Hour.IA e créditos da conta
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantOverview'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/conversations:
+    get:
+      tags: [assistant-controller]
+      operationId: listAssistantConversations
+      summary: Conversas da pessoa com a Hour.IA
+      parameters:
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantConversationPage'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/conversations/{id}:
+    delete:
+      tags: [assistant-controller]
+      operationId: deleteAssistantConversation
+      summary: Exclui a conversa
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: No Content}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/conversations/{id}/messages:
+    get:
+      tags: [assistant-controller]
+      operationId: listAssistantMessages
+      summary: Mensagens da mais antiga para a mais nova
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantMessagePage'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/messages:
+    post:
+      tags: [assistant-controller]
+      operationId: askAssistant
+      summary: Recebe a pergunta. A resposta é preparada em segundo plano
+      parameters:
+        - {name: Idempotency-Key, in: header, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantQuestion'}}}}
+      responses:
+        "202": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantStarted'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/messages/{id}/decision:
+    post:
+      tags: [assistant-controller]
+      operationId: decideAssistantAction
+      summary: Aprova ou recusa a ação que está esperando
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantDecision'}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantMessage'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/messages/{id}/stop:
+    post:
+      tags: [assistant-controller]
+      operationId: stopAssistant
+      summary: Interrompe a resposta
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantMessage'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/settings:
+    get:
+      tags: [assistant-controller]
+      operationId: getAssistantSettings
+      summary: Provedores e modelo da empresa. Requer `workspaces.manage`
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantSettings'}}}}
+      security: [{bearerAuth: []}]
+    put:
+      tags: [assistant-controller]
+      operationId: saveAssistantSettings
+      summary: Escolhe o modelo
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantSettingsInput'}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantSettings'}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/providers/{provider}:
+    put:
+      tags: [assistant-controller]
+      operationId: connectAssistantProvider
+      summary: Testa e guarda a chave da empresa, cifrada
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantCredential'}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantSettings'}}}}
+      security: [{bearerAuth: []}]
+    delete:
+      tags: [assistant-controller]
+      operationId: disconnectAssistantProvider
+      summary: Remove a chave
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: No Content}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/providers/{provider}/models:
+    get:
+      tags: [assistant-controller]
+      operationId: listAssistantModels
+      summary: Modelos disponíveis na chave da empresa
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/AssistantModel'}}}}}
+      security: [{bearerAuth: []}]
+  /api/v1/assistant/usage:
+    get:
+      tags: [assistant-controller]
+      operationId: listCreditEntries
+      summary: Extrato de créditos da conta. Só para administradores
+      parameters:
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CreditEntryPage'}}}}
+      security: [{bearerAuth: []}]
 components:
   schemas:
+    CreditBalance:
+      type: object
+      required: [balance, granted, renewsAt, version]
+      properties:
+        balance: {type: integer}
+        granted: {type: integer}
+        renewsAt: {type: string, format: date}
+        version: {type: integer, format: int64}
+    AssistantOverview:
+      type: object
+      required: [available, canManage, credits]
+      properties:
+        available: {type: boolean}
+        model: {type: string, nullable: true}
+        canManage: {type: boolean}
+        credits: {$ref: '#/components/schemas/CreditBalance'}
+    AssistantConversation:
+      type: object
+      required: [id, title, lastMessageAt]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        lastMessageAt: {type: string, format: date-time}
+        status: {type: string, nullable: true}
+    AssistantStep: {type: object, required: [label, status], properties: {label: {type: string}, status: {type: string, enum: [RUNNING, DONE, FAILED, REFUSED]}}}
+    AssistantAction:
+      type: object
+      required: [tool, label, fields]
+      properties:
+        tool: {type: string}
+        label: {type: string}
+        fields: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}
+    AssistantMessage:
+      type: object
+      required: [id, conversationId, role, body, status, steps, credits, createdAt, version]
+      properties:
+        id: {type: string}
+        conversationId: {type: string}
+        role: {type: string, enum: [USER, ASSISTANT]}
+        body: {type: string}
+        status: {type: string, enum: [RUNNING, WAITING, DONE, FAILED, STOPPED]}
+        steps: {type: array, items: {$ref: '#/components/schemas/AssistantStep'}}
+        pending: {$ref: '#/components/schemas/AssistantAction'}
+        model: {type: string, nullable: true}
+        credits: {type: integer}
+        clientKey: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    AssistantMessagePage: {type: object, required: [items, hasMore], properties: {items: {type: array, items: {$ref: '#/components/schemas/AssistantMessage'}}, hasMore: {type: boolean}}}
+    AssistantConversationPage: {type: object, required: [items, totalItems], properties: {items: {type: array, items: {$ref: '#/components/schemas/AssistantConversation'}}, totalItems: {type: integer}}}
+    AssistantStarted: {type: object, required: [conversation, messages], properties: {conversation: {$ref: '#/components/schemas/AssistantConversation'}, messages: {type: array, items: {$ref: '#/components/schemas/AssistantMessage'}}}}
+    AssistantQuestion: {type: object, required: [text], properties: {conversationId: {type: string}, text: {type: string, maxLength: 8000}}}
+    AssistantDecision: {type: object, required: [approved], properties: {approved: {type: boolean}}}
+    AssistantCredential: {type: object, required: [apiKey], properties: {apiKey: {type: string, maxLength: 400}}}
+    AssistantModel: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+    AssistantSettingsInput: {type: object, required: [provider, model, ownKey], properties: {provider: {type: string}, model: {type: string}, ownKey: {type: boolean}, instructions: {type: string, maxLength: 2000}}}
+    AssistantSettings:
+      type: object
+      required: [ownKey, instructions, providers, models]
+      properties:
+        provider: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        ownKey: {type: boolean}
+        instructions: {type: string}
+        providers: {type: array, items: {type: object, required: [id, name, connected], properties: {id: {type: string}, name: {type: string}, connected: {type: boolean}, keyHint: {type: string, nullable: true}}}}
+        models: {type: array, items: {type: object, required: [provider, model, name], properties: {provider: {type: string}, model: {type: string}, name: {type: string}}}}
+    CreditEntry:
+      type: object
+      required: [id, createdAt, kind, credits, balanceAfter]
+      properties:
+        id: {type: string}
+        createdAt: {type: string, format: date-time}
+        kind: {type: string, enum: [GRANT, EXPIRE, USAGE]}
+        credits: {type: integer}
+        balanceAfter: {type: integer}
+        provider: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        ownKey: {type: boolean, nullable: true}
+        inputTokens: {type: integer, nullable: true}
+        cachedTokens: {type: integer, nullable: true}
+        outputTokens: {type: integer, nullable: true}
+        userName: {type: string, nullable: true}
+    CreditEntryPage: {type: object, required: [items, totalItems], properties: {items: {type: array, items: {$ref: '#/components/schemas/CreditEntry'}}, totalItems: {type: integer}}}
+    StockReceipt:
+      type: object
+      required: [quantity, unitCost]
+      properties:
+        entryDate: {type: string, format: date}
+        quantity: {type: string}
+        unitCost: {type: string}
     RealtimeTopic: {type: object, required: [channel, token], properties: {channel: {type: string}, token: {type: string}}}
     RealtimeAccess:
       type: object
@@ -4459,6 +4736,8 @@ components:
           properties:
             messages: {$ref: '#/components/schemas/RealtimeTopic'}
             sales: {$ref: '#/components/schemas/RealtimeTopic'}
+            assistant: {$ref: '#/components/schemas/RealtimeTopic'}
+            credits: {$ref: '#/components/schemas/RealtimeTopic'}
     WhatsAppSignup: {type: object, required: [code, accountId], properties: {code: {type: string}, accountId: {type: string}, phoneNumberId: {type: string}}}
     WhatsAppToken: {type: object, required: [accessToken, accountId, phoneNumberId], properties: {accessToken: {type: string}, accountId: {type: string}, phoneNumberId: {type: string}}}
     MessageChannel:
@@ -4617,7 +4896,7 @@ components:
           format: uri
     BillingPlan:
       type: object
-      required: [code, name, monthlyPrice, maxWorkspaces, maxSeats, features]
+      required: [code, name, monthlyPrice, maxWorkspaces, maxSeats, monthlyCredits, features]
       properties:
         code:
           type: string
@@ -4630,6 +4909,9 @@ components:
           type: integer
         maxSeats:
           type: integer
+        monthlyCredits:
+          type: integer
+          description: Créditos mensais da Hour.IA
         features:
           type: array
           items:

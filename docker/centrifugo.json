@@ -1,6 +1,9 @@
 {
   "client": {
-    "allowed_origins": ["http://localhost:3000", "http://127.0.0.1:3000"]
+    "allowed_origins": [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000"
+    ]
   },
   "channel": {
     "namespaces": [
@@ -13,6 +16,18 @@
       {
         "name": "sales",
         "history_size": 300,
+        "history_ttl": "10m",
+        "force_recovery": true
+      },
+      {
+        "name": "assistant",
+        "history_size": 100,
+        "history_ttl": "10m",
+        "force_recovery": true
+      },
+      {
+        "name": "credits",
+        "history_size": 100,
         "history_ttl": "10m",
         "force_recovery": true
       }

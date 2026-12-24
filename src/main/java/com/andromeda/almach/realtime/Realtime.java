@@ -72,6 +72,10 @@ public class Realtime {
         return topic + ":" + Identifiers.format(workspace);
     }
 
+    static String channel(String topic, UUID workspace, UUID user) {
+        return channel(topic, workspace) + "-" + Identifiers.format(user);
+    }
+
     String connectionToken(UUID user) {
         return token(user, null);
     }
@@ -84,12 +88,21 @@ public class Realtime {
      * @param key identifies this exact change, so a repeated delivery is discarded by Centrifugo
      */
     public void publish(String topic, UUID workspace, String type, String key, Map<String, Object> data) {
+        publish(channel(topic, workspace), type, key, data);
+    }
+
+    /** Only the screens of this person in this company. */
+    public void publish(String topic, UUID workspace, UUID user, String type, String key, Map<String, Object> data) {
+        publish(channel(topic, workspace, user), type, key, data);
+    }
+
+    private void publish(String channel, String type, String key, Map<String, Object> data) {
         if (!enabled()) return;
         var event = new LinkedHashMap<String, Object>();
         event.put("type", type);
         event.put("data", data);
         var request = new LinkedHashMap<String, Object>();
-        request.put("channel", channel(topic, workspace));
+        request.put("channel", channel);
         request.put("idempotency_key", type + ":" + key);
         request.put("data", event);
         // Written now: the content belongs to this transaction, not to the moment it is sent.

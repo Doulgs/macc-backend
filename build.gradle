@@ -31,6 +31,8 @@ dependencies {
         exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
     }
     implementation 'software.amazon.awssdk:url-connection-client'
+    implementation 'com.anthropic:anthropic-java:3.24.0'
+    implementation 'org.yaml:snakeyaml'
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     compileOnly 'org.projectlombok:lombok'
@@ -40,6 +42,9 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+// The tools of Hour.IA are the operations of this contract.
+tasks.named('processResources') { from('docs/openapi.yaml') { into 'assistant' } }
 
 tasks.withType(JavaCompile).configureEach { options.compilerArgs += '-parameters' }
 

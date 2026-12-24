@@ -1,0 +1,915 @@
+[
+ {
+  "name": "painel_financeiro",
+  "operation": "GET /dashboard/{kind}",
+  "label": "Consultando o painel",
+  "description": "Indicadores do período: summary (saldo, receitas, despesas, vendas, em aberto), cashflow (entradas e saídas por dia), alerts (vencidos), users (por responsável).",
+  "permission": "dashboard.read",
+  "values": {
+   "kind": [
+    "summary",
+    "cashflow",
+    "categories",
+    "alerts",
+    "users"
+   ]
+  }
+ },
+ {
+  "name": "relatorio",
+  "operation": "GET /reports/{kind}",
+  "label": "Gerando relatório",
+  "description": "Relatório do período: cashflow, categories, aging (vencidos por faixa), sales, sales-items (itens vendidos) ou dre.",
+  "permission": "reports.read",
+  "feature": "ADVANCED_REPORTS",
+  "values": {
+   "kind": [
+    "cashflow",
+    "categories",
+    "aging",
+    "sales",
+    "sales-items",
+    "dre"
+   ]
+  }
+ },
+ {
+  "name": "listar_contas_financeiras",
+  "operation": "GET /financial-accounts",
+  "label": "Consultando contas",
+  "description": "Contas financeiras com saldo.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "ver_conta_financeira",
+  "operation": "GET /financial-accounts/{id}",
+  "label": "Consultando conta",
+  "description": "Detalhe de uma conta financeira.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "criar_conta_financeira",
+  "operation": "POST /financial-accounts",
+  "label": "Criar conta financeira",
+  "description": "Cria conta financeira. Tipos: BANK, CASH, WALLET, SAVINGS, CREDIT, INVESTMENT, OTHER.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "editar_conta_financeira",
+  "operation": "PATCH /financial-accounts/{id}",
+  "label": "Editar conta financeira",
+  "description": "Altera ou arquiva (status ARCHIVED) uma conta financeira.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "listar_categorias",
+  "operation": "GET /financial-categories",
+  "label": "Consultando categorias",
+  "description": "Categorias de receita (INCOME) e despesa (EXPENSE).",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "criar_categoria",
+  "operation": "POST /financial-categories",
+  "label": "Criar categoria",
+  "description": "Cria categoria financeira.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "editar_categoria",
+  "operation": "PATCH /financial-categories/{id}",
+  "label": "Editar categoria",
+  "description": "Altera ou arquiva uma categoria financeira.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "listar_lancamentos",
+  "operation": "GET /transactions",
+  "label": "Consultando lançamentos",
+  "description": "Lançamentos (receitas, despesas e transferências), com filtros por texto, período, situação, tipo, conta e categoria.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "ver_lancamento",
+  "operation": "GET /transactions/{id}",
+  "label": "Consultando lançamento",
+  "description": "Detalhe de um lançamento.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "criar_lancamento",
+  "operation": "POST /transactions",
+  "label": "Criar lançamento",
+  "description": "Registra receita (INCOME) ou despesa (EXPENSE). Fica como rascunho até ser confirmado, a menos que status seja CONFIRMED.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "editar_lancamento",
+  "operation": "PATCH /transactions/{id}",
+  "label": "Editar lançamento",
+  "description": "Altera um lançamento que ainda não foi confirmado.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "confirmar_lancamento",
+  "operation": "POST /transactions/{id}/{action}",
+  "label": "Confirmar lançamento",
+  "description": "Confirma um lançamento e muda o saldo da conta.",
+  "permission": "transactions.confirm",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true,
+  "fixed": {
+   "action": "confirm"
+  }
+ },
+ {
+  "name": "cancelar_lancamento",
+  "operation": "POST /transactions/{id}/{action}",
+  "label": "Cancelar lançamento",
+  "description": "Cancela um lançamento não confirmado.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true,
+  "fixed": {
+   "action": "cancel"
+  }
+ },
+ {
+  "name": "estornar_lancamento",
+  "operation": "POST /transactions/{id}/{action}",
+  "label": "Estornar lançamento",
+  "description": "Estorna um lançamento confirmado. Exige motivo.",
+  "permission": "transactions.reverse",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true,
+  "fixed": {
+   "action": "reverse"
+  }
+ },
+ {
+  "name": "listar_transferencias",
+  "operation": "GET /transfers",
+  "label": "Consultando transferências",
+  "description": "Transferências entre contas.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "transferir",
+  "operation": "POST /transfers",
+  "label": "Transferir entre contas",
+  "description": "Transfere valor entre duas contas financeiras da empresa.",
+  "permission": "transfers.create",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "listar_contas_a_receber",
+  "operation": "GET /receivables",
+  "label": "Consultando contas a receber",
+  "description": "Contas a receber. Situações: OPEN, PARTIAL, PAID, OVERDUE, CANCELED.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "ver_conta_a_receber",
+  "operation": "GET /receivables/{id}",
+  "label": "Consultando conta a receber",
+  "description": "Detalhe de uma conta a receber, com pagamentos.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "criar_conta_a_receber",
+  "operation": "POST /receivables",
+  "label": "Criar conta a receber",
+  "description": "Cria uma conta a receber. Use originalAmount para o valor.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "editar_conta_a_receber",
+  "operation": "PATCH /receivables/{id}",
+  "label": "Editar conta a receber",
+  "description": "Altera descrição, vencimento ou categoria de uma conta a receber.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "registrar_pagamento_recebido",
+  "operation": "POST /receivables/{id}/payments",
+  "label": "Registrar recebimento",
+  "description": "Dá baixa total ou parcial em uma conta a receber, na conta financeira informada.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "cancelar_conta_a_receber",
+  "operation": "POST /receivables/{id}/cancel",
+  "label": "Cancelar conta a receber",
+  "description": "Cancela uma conta a receber em aberto.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "listar_contas_a_pagar",
+  "operation": "GET /payables",
+  "label": "Consultando contas a pagar",
+  "description": "Contas a pagar. Situações: OPEN, PARTIAL, PAID, OVERDUE, CANCELED.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "ver_conta_a_pagar",
+  "operation": "GET /payables/{id}",
+  "label": "Consultando conta a pagar",
+  "description": "Detalhe de uma conta a pagar, com pagamentos.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "criar_conta_a_pagar",
+  "operation": "POST /payables",
+  "label": "Criar conta a pagar",
+  "description": "Cria uma conta a pagar. Use originalAmount para o valor.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "editar_conta_a_pagar",
+  "operation": "PATCH /payables/{id}",
+  "label": "Editar conta a pagar",
+  "description": "Altera descrição, vencimento ou categoria de uma conta a pagar.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "registrar_pagamento_feito",
+  "operation": "POST /payables/{id}/payments",
+  "label": "Registrar pagamento",
+  "description": "Dá baixa total ou parcial em uma conta a pagar, na conta financeira informada.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "cancelar_conta_a_pagar",
+  "operation": "POST /payables/{id}/cancel",
+  "label": "Cancelar conta a pagar",
+  "description": "Cancela uma conta a pagar em aberto.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "estornar_pagamento",
+  "operation": "POST /payments/{id}/reverse",
+  "label": "Estornar pagamento",
+  "description": "Estorna um pagamento ou recebimento registrado.",
+  "permission": "transactions.reverse",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "contas_do_pdv",
+  "operation": "GET /sale-payment-accounts",
+  "label": "Consultando recebimentos do PDV",
+  "description": "Conta que recebe cada forma de pagamento do balcão.",
+  "permission": "financial.read",
+  "feature": "FINANCIAL_CORE"
+ },
+ {
+  "name": "alterar_contas_do_pdv",
+  "operation": "PUT /sale-payment-accounts",
+  "label": "Alterar recebimentos do PDV",
+  "description": "Define a conta que recebe cada forma de pagamento.",
+  "permission": "financial.write",
+  "feature": "FINANCIAL_CORE",
+  "confirm": true
+ },
+ {
+  "name": "listar_orcamentos",
+  "operation": "GET /budgets",
+  "label": "Consultando orçamentos",
+  "description": "Orçamentos de despesas por período.",
+  "permission": "budget.read",
+  "feature": "BUDGETS"
+ },
+ {
+  "name": "ver_orcamento",
+  "operation": "GET /budgets/{id}",
+  "label": "Consultando orçamento",
+  "description": "Execução de um orçamento por categoria.",
+  "permission": "budget.read",
+  "feature": "BUDGETS"
+ },
+ {
+  "name": "criar_orcamento",
+  "operation": "POST /budgets",
+  "label": "Criar orçamento",
+  "description": "Cria orçamento com linhas por categoria.",
+  "permission": "budget.write",
+  "feature": "BUDGETS"
+ },
+ {
+  "name": "editar_orcamento",
+  "operation": "PATCH /budgets/{id}",
+  "label": "Editar orçamento",
+  "description": "Altera um orçamento em rascunho.",
+  "permission": "budget.write",
+  "feature": "BUDGETS",
+  "confirm": true
+ },
+ {
+  "name": "enviar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Enviar orçamento para aprovação",
+  "description": "Enviar orçamento para aprovação. Informe a versão atual do orçamento.",
+  "permission": "budget.submit",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "submit"
+  }
+ },
+ {
+  "name": "aprovar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Aprovar orçamento",
+  "description": "Aprovar orçamento. Informe a versão atual do orçamento.",
+  "permission": "budget.approve",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "approve"
+  }
+ },
+ {
+  "name": "rejeitar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Rejeitar orçamento",
+  "description": "Rejeitar orçamento. Informe a versão atual do orçamento.",
+  "permission": "budget.approve",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "reject"
+  }
+ },
+ {
+  "name": "ativar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Ativar orçamento",
+  "description": "Ativar orçamento. Informe a versão atual do orçamento.",
+  "permission": "budget.approve",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "activate"
+  }
+ },
+ {
+  "name": "encerrar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Encerrar orçamento",
+  "description": "Encerrar orçamento. Informe a versão atual do orçamento.",
+  "permission": "budget.approve",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "close"
+  }
+ },
+ {
+  "name": "arquivar_orcamento",
+  "operation": "POST /budgets/{id}/{action}",
+  "label": "Arquivar orçamento",
+  "description": "Arquivar orçamento. Informe a versão atual do orçamento.",
+  "permission": "budget.approve",
+  "feature": "BUDGETS",
+  "confirm": true,
+  "fixed": {
+   "action": "archive"
+  }
+ },
+ {
+  "name": "listar_clientes",
+  "operation": "GET /customers",
+  "label": "Consultando clientes",
+  "description": "Clientes, com busca por nome, telefone, e-mail ou documento em q.",
+  "permission": "customer.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "ver_cliente",
+  "operation": "GET /customers/{id}",
+  "label": "Consultando cliente",
+  "description": "Cadastro completo do cliente, com contatos, endereços, vendas e histórico.",
+  "permission": "customer.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "criar_cliente",
+  "operation": "POST /customers",
+  "label": "Cadastrar cliente",
+  "description": "Cadastra um cliente. personType: INDIVIDUAL ou COMPANY.",
+  "permission": "customer.write",
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_cliente",
+  "operation": "PATCH /customers/{id}",
+  "label": "Editar cliente",
+  "description": "Altera os dados principais de um cliente.",
+  "permission": "customer.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "adicionar_ao_cliente",
+  "operation": "POST /customers/{id}/profile/{section}",
+  "label": "Adicionar ao cadastro do cliente",
+  "description": "Adiciona contato, endereço, interação, oportunidade, ação, marco, anexo ou MRR ao cliente.",
+  "permission": "customer.write",
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_item_do_cliente",
+  "operation": "PATCH /customers/{id}/profile/{section}/{itemId}",
+  "label": "Editar item do cliente",
+  "description": "Altera um item do cadastro do cliente.",
+  "permission": "customer.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "editar_secao_do_cliente",
+  "operation": "PATCH /customers/{id}/profile/{section}",
+  "label": "Editar cadastro do cliente",
+  "description": "Altera uma seção do cadastro do cliente.",
+  "permission": "customer.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "listar_catalogo",
+  "operation": "GET /catalog-items",
+  "label": "Consultando catálogo",
+  "description": "Produtos (kind PRODUCT) e serviços (kind SERVICE), com preço e estoque.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "ver_item_do_catalogo",
+  "operation": "GET /catalog-items/{id}",
+  "label": "Consultando item",
+  "description": "Detalhe de um produto ou serviço.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "ver_estoque",
+  "operation": "GET /catalog-items/{id}/stock",
+  "label": "Consultando estoque",
+  "description": "Saldo, custo e lotes de um produto.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "historico_do_produto",
+  "operation": "GET /catalog-items/{id}/history",
+  "label": "Consultando histórico do produto",
+  "description": "Entradas e saídas de um produto.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "listar_unidades",
+  "operation": "GET /catalog-items/units",
+  "label": "Consultando unidades",
+  "description": "Unidades de medida aceitas.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "criar_item_do_catalogo",
+  "operation": "POST /catalog-items",
+  "label": "Cadastrar produto ou serviço",
+  "description": "Cadastra produto ou serviço. Só nome, kind, unidade e preço são necessários.",
+  "permission": "catalog.write",
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_item_do_catalogo",
+  "operation": "PATCH /catalog-items/{id}",
+  "label": "Editar produto ou serviço",
+  "description": "Altera produto ou serviço. Leia o item antes e envie nome, kind e basePrice atuais junto com a mudança.",
+  "permission": "catalog.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "situacao_do_item",
+  "operation": "PATCH /catalog-items/{id}/status",
+  "label": "Ativar ou desativar item",
+  "description": "Ativa (ACTIVE) ou desativa (ARCHIVED) um item do catálogo.",
+  "permission": "catalog.write",
+  "confirm": true,
+  "feature": "SALES"
+ },
+ {
+  "name": "registrar_entrada_de_estoque",
+  "operation": "POST /catalog-items/{id}/stock",
+  "label": "Registrar entrada de estoque",
+  "description": "Registra um lote recebido, com quantidade e custo unitário.",
+  "permission": "catalog.write",
+  "confirm": true,
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_entrada_de_estoque",
+  "operation": "PATCH /catalog-items/{id}/stock/{entryId}",
+  "label": "Editar entrada de estoque",
+  "description": "Corrige um lote.",
+  "permission": "catalog.write",
+  "confirm": true,
+  "feature": "SALES"
+ },
+ {
+  "name": "excluir_entrada_de_estoque",
+  "operation": "DELETE /catalog-items/{id}/stock/{entryId}",
+  "label": "Excluir entrada de estoque",
+  "description": "Exclui um lote que ainda não teve saída.",
+  "permission": "catalog.write",
+  "confirm": true,
+  "feature": "SALES"
+ },
+ {
+  "name": "listar_fornecedores",
+  "operation": "GET /suppliers",
+  "label": "Consultando fornecedores",
+  "description": "Fornecedores cadastrados.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "ver_fornecedor",
+  "operation": "GET /suppliers/{id}",
+  "label": "Consultando fornecedor",
+  "description": "Detalhe de um fornecedor.",
+  "permission": "catalog.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "criar_fornecedor",
+  "operation": "POST /suppliers",
+  "label": "Cadastrar fornecedor",
+  "description": "Cadastra um fornecedor.",
+  "permission": "catalog.write",
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_fornecedor",
+  "operation": "PATCH /suppliers/{id}",
+  "label": "Editar fornecedor",
+  "description": "Altera um fornecedor.",
+  "permission": "catalog.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "listar_vendas",
+  "operation": "GET /sales",
+  "label": "Consultando vendas",
+  "description": "Vendas. Situações: DRAFT (orçamento ou rascunho), CONFIRMED, CANCELED.",
+  "permission": "sales.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "ver_venda",
+  "operation": "GET /sales/{id}",
+  "label": "Consultando venda",
+  "description": "Itens, parcelas e situação de uma venda.",
+  "permission": "sales.read",
+  "feature": "SALES"
+ },
+ {
+  "name": "criar_venda",
+  "operation": "POST /sales",
+  "label": "Criar venda",
+  "description": "Cria uma venda em rascunho. Use catalogItemId quando o produto existir. Depois use confirmar_venda.",
+  "permission": "sales.write",
+  "feature": "SALES"
+ },
+ {
+  "name": "editar_venda",
+  "operation": "PATCH /sales/{id}",
+  "label": "Editar venda",
+  "description": "Altera uma venda em rascunho.",
+  "permission": "sales.write",
+  "feature": "SALES",
+  "confirm": true
+ },
+ {
+  "name": "confirmar_venda",
+  "operation": "POST /sales/{id}/{action}",
+  "label": "Confirmar venda",
+  "description": "Confirma a venda: baixa o estoque e gera as contas a receber. Informe a versão atual.",
+  "permission": "sales.confirm",
+  "feature": "SALES",
+  "confirm": true,
+  "fixed": {
+   "action": "confirm"
+  }
+ },
+ {
+  "name": "cancelar_venda",
+  "operation": "POST /sales/{id}/{action}",
+  "label": "Cancelar venda",
+  "description": "Cancela uma venda. Informe a versão atual e o motivo.",
+  "permission": "sales.cancel",
+  "feature": "SALES",
+  "confirm": true,
+  "fixed": {
+   "action": "cancel"
+  }
+ },
+ {
+  "name": "listar_agenda",
+  "operation": "GET /agenda-items",
+  "label": "Consultando agenda",
+  "description": "Eventos (EVENT) e tarefas (TASK) da pessoa."
+ },
+ {
+  "name": "criar_item_da_agenda",
+  "operation": "POST /agenda-items",
+  "label": "Criar na agenda",
+  "description": "Cria evento (status CONFIRMED) ou tarefa (status TODO)."
+ },
+ {
+  "name": "alterar_item_da_agenda",
+  "operation": "PUT /agenda-items/{id}",
+  "label": "Alterar agenda",
+  "description": "Substitui um evento ou tarefa. Envie todos os campos."
+ },
+ {
+  "name": "excluir_item_da_agenda",
+  "operation": "DELETE /agenda-items/{id}",
+  "label": "Excluir da agenda",
+  "description": "Exclui um evento ou tarefa.",
+  "confirm": true
+ },
+ {
+  "name": "listar_canais",
+  "operation": "GET /message-channels",
+  "label": "Consultando canais",
+  "description": "Números de WhatsApp conectados.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "listar_modelos_de_mensagem",
+  "operation": "GET /message-channels/{id}/templates",
+  "label": "Consultando modelos",
+  "description": "Modelos aprovados de um canal.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "listar_conversas",
+  "operation": "GET /conversations",
+  "label": "Consultando conversas",
+  "description": "Conversas de WhatsApp com clientes.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "ver_conversa",
+  "operation": "GET /conversations/{id}",
+  "label": "Consultando conversa",
+  "description": "Situação de uma conversa e o fim da janela de 24 horas.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "ler_mensagens",
+  "operation": "GET /conversations/{id}/messages",
+  "label": "Lendo mensagens",
+  "description": "Mensagens de uma conversa de WhatsApp.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "atendentes",
+  "operation": "GET /conversations/assignees",
+  "label": "Consultando atendentes",
+  "description": "Pessoas que podem atender conversas.",
+  "permission": "messages.read",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "iniciar_conversa",
+  "operation": "POST /conversations",
+  "label": "Abrir conversa",
+  "description": "Abre uma conversa com um cliente. Não envia mensagem.",
+  "permission": "messages.write",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "enviar_mensagem",
+  "operation": "POST /conversations/{id}/messages",
+  "label": "Enviar mensagem de WhatsApp",
+  "description": "Envia texto ao cliente. Só funciona até 24 horas depois da última mensagem dele.",
+  "permission": "messages.write",
+  "feature": "MESSAGING",
+  "confirm": true
+ },
+ {
+  "name": "enviar_modelo",
+  "operation": "POST /conversations/{id}/templates",
+  "label": "Enviar modelo de WhatsApp",
+  "description": "Envia um modelo aprovado ao cliente.",
+  "permission": "messages.write",
+  "feature": "MESSAGING",
+  "confirm": true
+ },
+ {
+  "name": "marcar_conversa_como_lida",
+  "operation": "POST /conversations/{id}/read",
+  "label": "Marcar conversa como lida",
+  "description": "Marca a conversa como lida.",
+  "permission": "messages.write",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "situacao_da_conversa",
+  "operation": "PUT /conversations/{id}/status",
+  "label": "Mudar situação da conversa",
+  "description": "Encerra (CLOSED) ou reabre (OPEN) uma conversa.",
+  "permission": "messages.write",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "atribuir_conversa",
+  "operation": "PUT /conversations/{id}/assignee",
+  "label": "Atribuir conversa",
+  "description": "Define quem atende a conversa.",
+  "permission": "messages.write",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "vincular_cliente_da_conversa",
+  "operation": "PUT /conversations/{id}/customer",
+  "label": "Vincular cliente",
+  "description": "Liga a conversa a um cliente do cadastro.",
+  "permission": "messages.write",
+  "feature": "MESSAGING"
+ },
+ {
+  "name": "listar_automacoes",
+  "operation": "GET /workflows",
+  "label": "Consultando automações",
+  "description": "Automações da empresa.",
+  "permission": "workflows.read",
+  "feature": "WORKFLOWS"
+ },
+ {
+  "name": "ver_automacao",
+  "operation": "GET /workflows/{id}",
+  "label": "Consultando automação",
+  "description": "Etapas de uma automação.",
+  "permission": "workflows.read",
+  "feature": "WORKFLOWS"
+ },
+ {
+  "name": "execucoes_da_automacao",
+  "operation": "GET /workflows/{id}/runs",
+  "label": "Consultando execuções",
+  "description": "Execuções de uma automação.",
+  "permission": "workflows.read",
+  "feature": "WORKFLOWS"
+ },
+ {
+  "name": "criar_automacao",
+  "operation": "POST /workflows",
+  "label": "Criar automação",
+  "description": "Cria uma automação em rascunho. Leia uma existente antes para seguir o formato de definition.",
+  "permission": "workflows.write",
+  "feature": "WORKFLOWS"
+ },
+ {
+  "name": "editar_automacao",
+  "operation": "PATCH /workflows/{id}",
+  "label": "Editar automação",
+  "description": "Altera o rascunho de uma automação.",
+  "permission": "workflows.write",
+  "feature": "WORKFLOWS",
+  "confirm": true
+ },
+ {
+  "name": "publicar_automacao",
+  "operation": "POST /workflows/{id}/publish",
+  "label": "Publicar automação",
+  "description": "Publica uma automação, que passa a executar sozinha.",
+  "permission": "workflows.publish",
+  "feature": "WORKFLOWS",
+  "confirm": true
+ },
+ {
+  "name": "pausar_automacao",
+  "operation": "POST /workflows/{id}/pause",
+  "label": "Pausar automação",
+  "description": "Pausa uma automação.",
+  "permission": "workflows.publish",
+  "feature": "WORKFLOWS",
+  "confirm": true
+ },
+ {
+  "name": "listar_notificacoes",
+  "operation": "GET /notifications",
+  "label": "Consultando avisos",
+  "description": "Avisos da pessoa."
+ },
+ {
+  "name": "marcar_aviso_como_lido",
+  "operation": "POST /notifications/{id}/read",
+  "label": "Marcar aviso como lido",
+  "description": "Marca um aviso como lido."
+ },
+ {
+  "name": "listar_equipe",
+  "operation": "GET /memberships",
+  "label": "Consultando equipe",
+  "description": "Pessoas da empresa e seus papéis.",
+  "permission": "users.read"
+ },
+ {
+  "name": "convidar_pessoa",
+  "operation": "POST /invitations",
+  "label": "Convidar pessoa",
+  "description": "Convida por e-mail. Papéis: ADMIN, FINANCE, SALES, VIEWER.",
+  "permission": "users.invite",
+  "confirm": true
+ },
+ {
+  "name": "alterar_acesso",
+  "operation": "PATCH /memberships/{id}",
+  "label": "Alterar acesso de uma pessoa",
+  "description": "Muda o papel ou revoga (status REVOKED) o acesso.",
+  "permission": "users.manage",
+  "confirm": true
+ },
+ {
+  "name": "ver_empresa",
+  "operation": "GET /workspaces/{id}",
+  "label": "Consultando empresa",
+  "description": "Cadastro completo da empresa.",
+  "permission": "workspaces.read"
+ },
+ {
+  "name": "editar_empresa",
+  "operation": "PATCH /workspaces/{id}",
+  "label": "Editar empresa",
+  "description": "Altera o cadastro da empresa.",
+  "permission": "workspaces.manage",
+  "confirm": true
+ },
+ {
+  "name": "criar_empresa",
+  "operation": "POST /workspaces",
+  "label": "Criar empresa",
+  "description": "Cria outra empresa na conta.",
+  "permission": "workspaces.manage",
+  "feature": "MULTI_WORKSPACE",
+  "confirm": true
+ },
+ {
+  "name": "ver_plano",
+  "operation": "GET /billing",
+  "label": "Consultando plano",
+  "description": "Plano, situação da assinatura e limites. Assinar ou trocar de plano é feito pela pessoa em Configurações, Plano e pagamento.",
+  "permission": "workspaces.manage"
+ }
+]

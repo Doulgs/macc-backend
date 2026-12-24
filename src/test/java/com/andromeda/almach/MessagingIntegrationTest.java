@@ -101,7 +101,16 @@ class MessagingIntegrationTest extends ApiTestSupport {
     }
 
     private static JsonNode only(Actor owner) {
+        // The retry worker may take an event just before the request does, and then finishes it a moment later.
         var list = owner.get("/conversations").expect(200).body();
+        for (int attempt = 0; attempt < 40 && list.get("totalItems").asLong() == 0; attempt++) {
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException failure) {
+                throw new IllegalStateException(failure);
+            }
+            list = owner.get("/conversations").expect(200).body();
+        }
         assertThat(list.get("totalItems").asLong()).isEqualTo(1);
         return list.get("items").get(0);
     }

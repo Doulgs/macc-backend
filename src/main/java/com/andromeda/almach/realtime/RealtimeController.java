@@ -33,10 +33,18 @@ class RealtimeController {
         var topics = new LinkedHashMap<String, Object>();
         for (var topic : TOPICS) {
             if (!permissions.contains(topic.permission) || !features.contains(topic.feature)) continue;
-            String channel = Realtime.channel(topic.name, context.workspaceId());
-            topics.put(topic.name, Map.of("channel", channel, "token", realtime.subscriptionToken(context.userId(), channel)));
+            topics.put(topic.name, access(context, Realtime.channel(topic.name, context.workspaceId())));
+        }
+        if (features.contains("ASSISTANT")) {
+            topics.put("assistant", access(context, Realtime.channel("assistant", context.workspaceId(), context.userId())));
+            // Credits belong to the account, so every company and person of it sees the same balance.
+            topics.put("credits", access(context, Realtime.channel("credits", context.tenant())));
         }
         return Map.of("enabled", true, "url", realtime.publicUrl(), "token", realtime.connectionToken(context.userId()), "topics", topics);
+    }
+
+    private Map<String, Object> access(Scope.Context context, String channel) {
+        return Map.of("channel", channel, "token", realtime.subscriptionToken(context.userId(), channel));
     }
 
     private record Topic(String name, String permission, String feature) {

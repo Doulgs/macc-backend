@@ -93,6 +93,23 @@ almach:
     verify-token: ${META_VERIFY_TOKEN:}
     api-version: ${META_API_VERSION:v27.0}
     api-url: ${META_API_URL:https://graph.facebook.com}
+  # Hour.IA. Keys of the platform; a company can also use its own key. At least one is needed to offer the assistant.
+  assistant:
+    default-model: ${ASSISTANT_DEFAULT_MODEL:claude-opus-5-6}
+    trial-credits: ${ASSISTANT_TRIAL_CREDITS:300}
+    exempt-credits: ${ASSISTANT_EXEMPT_CREDITS:2000}
+    own-key-credits: ${ASSISTANT_OWN_KEY_CREDITS:2}
+    keys:
+      anthropic: ${ASSISTANT_ANTHROPIC_KEY:}
+      openai: ${ASSISTANT_OPENAI_KEY:}
+      gemini: ${ASSISTANT_GEMINI_KEY:}
+      deepseek: ${ASSISTANT_DEEPSEEK_KEY:}
+    urls:
+      anthropic: ${ASSISTANT_ANTHROPIC_URL:https://api.anthropic.com}
+      openai: ${ASSISTANT_OPENAI_URL:https://api.openai.com/v1}
+      gemini: ${ASSISTANT_GEMINI_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      deepseek: ${ASSISTANT_DEEPSEEK_URL:https://api.deepseek.com}
+      openrouter: ${ASSISTANT_OPENROUTER_URL:https://openrouter.ai/api/v1}
   # Sign-in with Google. Without both values, the option is hidden.
   google:
     client-id: ${GOOGLE_CLIENT_ID:}

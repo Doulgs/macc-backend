@@ -90,6 +90,9 @@ check() {
     else
         warn "META_* vazio: a central de conversas fica sem WhatsApp"
     fi
+    if [ -z "$(value ASSISTANT_ANTHROPIC_KEY)$(value ASSISTANT_OPENAI_KEY)$(value ASSISTANT_GEMINI_KEY)$(value ASSISTANT_DEEPSEEK_KEY)" ]; then
+        warn "ASSISTANT_*_KEY vazio: a Hour.IA só funciona para empresas que conectarem a própria chave"
+    fi
     [ -n "$(value STORAGE_BUCKET)" ] || warn "STORAGE_* vazio: produtos ficam sem imagem"
     [ -z "$(value PLATFORM_BOOTSTRAP_PASSWORD)" ] || warn "depois do primeiro acesso ao console, apague PLATFORM_BOOTSTRAP_PASSWORD"
 

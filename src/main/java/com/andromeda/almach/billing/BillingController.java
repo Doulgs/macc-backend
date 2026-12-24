@@ -55,7 +55,7 @@ class BillingController {
     record Redirect(String url) {
     }
 
-    record Plan(String code, String name, String monthlyPrice, int maxWorkspaces, int maxSeats, List<String> features) {
+    record Plan(String code, String name, String monthlyPrice, int maxWorkspaces, int maxSeats, int monthlyCredits, List<String> features) {
     }
 
     record Overview(boolean enabled, String status, boolean readOnly, String planCode, Instant trialEndsAt,

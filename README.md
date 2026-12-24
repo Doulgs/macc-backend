@@ -134,6 +134,26 @@ A conexão guiada (Embedded Signup v4) exige que a empresa seja verificada e apr
 - A Meta apaga os arquivos recebidos em 7 dias. Com `STORAGE_*`, uma cópia de até 16 MB vai para o armazenamento privado.
 - A Meta cobra as mensagens diretamente da empresa dona do número, com as primeiras 1.000 respostas do mês gratuitas por número. O HourTech não repassa nem soma esse custo.
 
+## Hour.IA
+
+A assistente conversa e age pela própria API, com o acesso de quem está conversando. Cada habilidade é uma operação de
+[`docs/openapi.yaml`](docs/openapi.yaml), escolhida e descrita em `src/main/resources/assistant/tools.json`. Para criar
+uma habilidade, documente a operação no contrato e acrescente uma linha nesse arquivo. Ações com `confirm` esperam a
+aprovação da pessoa em um cartão, montado com os dados gravados.
+
+- **Chaves da plataforma:** `ASSISTANT_ANTHROPIC_KEY`, `ASSISTANT_OPENAI_KEY`, `ASSISTANT_GEMINI_KEY` e
+  `ASSISTANT_DEEPSEEK_KEY`. Você paga o provedor e os créditos do plano limitam o uso.
+- **Chave da empresa:** conectada em Configurações, Hour.IA, cifrada com `ALMACH_SECRETS_KEY`. Também aceita OpenRouter.
+  Cada resposta custa 2 créditos fixos.
+- **Créditos:** 1 crédito equivale a US$ 0,001 de custo. `plans.monthly_credits` define a cota mensal, `ai_models` os
+  modelos e preços, `credit_entries` cada movimento e `credit_balances` o saldo. A cota renova no dia 1º e não acumula.
+- **Contexto:** as últimas 20 interações da conversa. Conversas são privadas de cada pessoa, inclusive no banco (RLS).
+- **Fora do alcance dela:** senhas, chaves, tokens, pagamento de plano, envio e importação de arquivos.
+- **Embeddings no futuro:** cada mensagem é texto simples com id próprio. Uma tabela à parte com `vector` (pgvector, no
+  Neon ou neste banco) pode referenciar esse id sem mudar o que existe.
+
+Confira os preços de `ai_models` a cada trimestre: os provedores mudam valores e aposentam modelos.
+
 ## Entrar com o Google
 
 A opção aparece sozinha quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estão preenchidos.

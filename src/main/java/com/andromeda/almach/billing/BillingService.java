@@ -297,10 +297,10 @@ public class BillingService {
         store.rows("select plan_code,feature_key from plan_features order by plan_code,feature_key").forEach(feature ->
                 features.computeIfAbsent((String) feature.get("planCode"), code -> new ArrayList<>()).add((String) feature.get("featureKey")));
         var plans = store.rows("""
-                select code,name,monthly_price,max_workspaces,max_seats from plans where status='ACTIVE' order by position
+                select code,name,monthly_price,max_workspaces,max_seats,monthly_credits from plans where status='ACTIVE' order by position
                 """).stream().map(plan -> new BillingController.Plan((String) plan.get("code"), (String) plan.get("name"),
                 (String) plan.get("monthlyPrice"), (Integer) plan.get("maxWorkspaces"), (Integer) plan.get("maxSeats"),
-                features.getOrDefault((String) plan.get("code"), List.of()))).toList();
+                (Integer) plan.get("monthlyCredits"), features.getOrDefault((String) plan.get("code"), List.of()))).toList();
         return new BillingController.Overview(scope.billingEnabled(), (String) row.get("status"),
                 scope.subscription(context.tenant()).readOnly(), (String) row.get("planCode"), (Instant) row.get("trialEndsAt"),
                 (Instant) row.get("currentPeriodEnd"), Boolean.TRUE.equals(row.get("cancelAtPeriodEnd")),
