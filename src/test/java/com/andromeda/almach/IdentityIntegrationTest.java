@@ -58,6 +58,45 @@ class IdentityIntegrationTest extends ApiTestSupport {
         owner.patch("/memberships/" + member, Map.of("status", "ACTIVE")).expect(409);
     }
 
+    @Test
+    void shouldRecordTheAcceptedTermsAndRefuseAnAccountWithoutThem() throws Exception {
+        var owner = register();
+        accept(owner, "member").expect(200);
+
+        call("POST", "/auth/register", Map.of("fullName", "Test Owner", "email", UUID.randomUUID() + "@example.test",
+                "password", PASSWORD, "workspace", Map.of("legalName", "Company")), fromAddress(randomAddress())).expect(400);
+
+        try (var admin = superuser(); var statement = admin.prepareStatement(
+                "select count(*) from terms_acceptances where replace(tenant::text,'-','')=lower(?) and version=?")) {
+            statement.setString(1, owner.account);
+            statement.setString(2, TERMS);
+            var rows = statement.executeQuery();
+            rows.next();
+            assertThat(rows.getInt(1)).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void shouldKeepTheFiscalDataThatInvoicesNeed() {
+        var owner = register();
+        Map<String, Object> profile = Map.ofEntries(Map.entry("personType", "LEGAL_ENTITY"), Map.entry("taxRegime", "SIMPLES_NACIONAL"),
+                Map.entry("cnae", "4721-1/02"), Map.entry("stateRegistration", "110042490114"), Map.entry("municipalRegistration", "12345"),
+                Map.entry("country", "BR"), Map.entry("state", "SP"), Map.entry("city", "São Paulo"), Map.entry("cityCode", "3550308"),
+                Map.entry("postalCode", "01001000"), Map.entry("street", "Praça da Sé"), Map.entry("streetNumber", "1"),
+                Map.entry("neighborhood", "Sé"));
+
+        String created = owner.post("/workspaces", Map.of("legalName", "Second", "documentType", "CNPJ",
+                "documentNumber", "11.222.333/0001-81", "profile", profile)).expect(201).text("id");
+        var saved = owner.send("GET", "/workspaces/" + created, null, null, created).expect(200);
+        assertThat(saved.text("cnae")).isEqualTo("4721102");
+        assertThat(saved.text("cityCode")).isEqualTo("3550308");
+        assertThat(saved.text("taxRegime")).isEqualTo("SIMPLES_NACIONAL");
+
+        owner.patch("/workspaces/" + owner.workspace, Map.of("state", "RJ", "cityCode", "3550308")).expect(422);
+        owner.patch("/workspaces/" + owner.workspace, Map.of("cnae", "123")).expect(422);
+        owner.patch("/workspaces/" + owner.workspace, Map.of("documentType", "CNPJ", "documentNumber", "11222333000180")).expect(400);
+    }
+
     private String member(Actor owner) {
         for (var row : owner.get("/memberships").expect(200).body().get("items")) {
             if (row.get("role").asString().equals("SALES")) return row.get("id").asString();
@@ -71,7 +110,7 @@ class IdentityIntegrationTest extends ApiTestSupport {
         String url = invitation.text("inviteUrl");
         String token = url.substring(url.lastIndexOf('/') + 1, url.indexOf('?'));
         return call("POST", "/invitations/accept", Map.of("accountSlug", owner.slug, "token", token,
-                "fullName", name, "password", PASSWORD), fromAddress(randomAddress()));
+                "fullName", name, "password", PASSWORD, "termsVersion", TERMS), fromAddress(randomAddress()));
     }
 
     private void limitSeats(String account, int seats) throws Exception {

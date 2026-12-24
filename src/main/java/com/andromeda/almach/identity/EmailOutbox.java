@@ -48,7 +48,11 @@ public class EmailOutbox {
     }
 
     public void enqueue(UUID tenant, UUID owner, String entityType, UUID entityId, String to, String subject, String url) {
-        String payload = store.json(Map.of("to", to, "subject", subject, "url", encrypt(url)));
+        enqueue(tenant, owner, entityType, entityId, to, subject, subject, url);
+    }
+
+    public void enqueue(UUID tenant, UUID owner, String entityType, UUID entityId, String to, String subject, String text, String url) {
+        String payload = store.json(Map.of("to", to, "subject", subject, "text", text, "url", encrypt(url)));
         store.update("""
                 insert into outbox_events (tenant,tenant_owner,aggregate_type,aggregate_id,event_type,payload_json)
                 values (?,?,?,?,'EMAIL',cast(? as jsonb))
@@ -80,7 +84,7 @@ public class EmailOutbox {
                 message.setFrom(from);
                 message.setTo(data.get("to"));
                 message.setSubject(data.get("subject"));
-                message.setText(data.get("subject") + "\n\n" + decrypt(data.get("url")));
+                message.setText(data.getOrDefault("text", data.get("subject")) + "\n\n" + decrypt(data.get("url")));
                 sender.send(message);
                 store.update("""
                         update outbox_events set published_at=now(),updated_at=now(),

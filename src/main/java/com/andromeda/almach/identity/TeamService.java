@@ -1,5 +1,6 @@
 package com.andromeda.almach.identity;
 
+import com.andromeda.almach.realtime.Realtime;
 import com.andromeda.almach.shared.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,8 +22,9 @@ class TeamService {
     private final Audit audit;
     private final String frontend;
     private final TrustedBrand brand;
+    private final Realtime realtime;
 
-    TeamService(SqlStore store, Scope scope, AuthService auth, WorkspaceService workspaces, EmailOutbox mail, Audit audit, TrustedBrand brand,
+    TeamService(SqlStore store, Scope scope, AuthService auth, WorkspaceService workspaces, EmailOutbox mail, Audit audit, TrustedBrand brand, Realtime realtime,
                 @Value("${almach.frontend-url}") String frontend) {
         this.store = store;
         this.scope = scope;
@@ -31,6 +33,7 @@ class TeamService {
         this.mail = mail;
         this.audit = audit;
         this.brand = brand;
+        this.realtime = realtime;
         this.frontend = frontend.replaceAll("/+$", "");
     }
 
@@ -65,6 +68,7 @@ class TeamService {
                 where tenant=? and workspace_id=? and id=?
                 """, input.role(), input.status(), context.tenant(), context.workspaceId(), id);
         audit.record(context, "UPDATE", "WORKSPACE_MEMBERSHIP", id);
+        realtime.disconnect((UUID) target.get("userId"));
         return store.require("""
                 select m.id,m.user_id,u.full_name,u.email,m.workspace_role as role,m.status
                 from workspace_members m join users u on u.id=m.user_id
@@ -82,7 +86,7 @@ class TeamService {
                 select m.id from workspace_members m join users u on u.id=m.user_id
                 where m.tenant=? and m.workspace_id=? and u.normalized_email=? and m.status='ACTIVE'
                 """, context.tenant(), context.workspaceId(), email) != null) {
-            throw ApiError.conflict("Este usuário já faz parte do workspace.");
+            throw ApiError.conflict("Este usuário já faz parte da empresa.");
         }
         store.update("""
                 update invitations set revoked_at=now(),updated_at=now()
@@ -94,7 +98,7 @@ class TeamService {
                 "role", input.role(), "token_hash", Tokens.hash(raw), "expires_at", expires, "invited_by", context.userId());
         UUID id = (UUID) invitation.get("id");
         String url = brand.frontendOrigin(request, frontend) + "/aceitar-convite/" + raw + "?workspace=" + account.get("slug");
-        mail.enqueue(context.tenant(), context.owner(), "INVITATION", id, email, "Convite para um workspace no HourTech", url);
+        mail.enqueue(context.tenant(), context.owner(), "INVITATION", id, email, "Convite para uma empresa no HourTech", url);
         audit.record(context, "INVITE", "WORKSPACE_MEMBERSHIP", id);
         return Map.of("id", id, "email", email, "workspaceId", context.workspaceId(), "role", input.role(),
                 "expiresAt", expires, "inviteUrl", url);
@@ -135,6 +139,7 @@ class TeamService {
                     workspace_role=excluded.workspace_role,status='ACTIVE',updated_at=now()
                 where workspace_members.status='REVOKED'
                 """, workspace.id(), workspace.owner(), workspaceId, user.get("id"), invitation.get("role"));
+        auth.acceptTerms(workspace, (UUID) user.get("id"), input.termsVersion());
         store.update("update invitations set accepted_at=now(),updated_at=now() where tenant=? and id=?",
                 workspace.id(), invitation.get("id"));
         audit.record(new Scope.Context(workspace.id(), workspace.owner(), (UUID) user.get("id"), workspaceId,

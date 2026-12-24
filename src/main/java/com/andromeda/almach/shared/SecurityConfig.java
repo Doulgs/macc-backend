@@ -87,15 +87,16 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**",
-                            "/api/v1/public/branding").permitAll();
+                            "/api/v1/public/branding", "/api/v1/messaging/webhook").permitAll();
                     if (devMode) {
                         auth.requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**",
                                 "/swagger-ui.html", "/actuator/info", "/actuator/prometheus").permitAll();
                     }
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/select-account",
+                            "/api/v1/auth/google", "/api/v1/auth/google/register",
                             "/api/v1/auth/refresh", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                             "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification",
-                            "/api/v1/invitations/accept", "/api/v1/billing/webhook").permitAll();
+                            "/api/v1/invitations/accept", "/api/v1/billing/webhook", "/api/v1/messaging/webhook").permitAll();
                     auth.requestMatchers("/api/v1/**").authenticated().anyRequest().denyAll();
                 })
                 .exceptionHandling(errors -> errors

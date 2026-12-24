@@ -3820,8 +3820,787 @@ paths:
           description: Evento processado ou ignorado
         "400":
           description: Assinatura inválida
+  /api/v1/agenda-items:
+    get:
+      tags:
+      - agenda-controller
+      operationId: listAgendaItems
+      summary: Lista eventos e tarefas do usuário na empresa
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgendaItem"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - agenda-controller
+      operationId: createAgendaItem
+      summary: Cria um evento ou uma tarefa
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgendaItemInput"
+        required: true
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgendaItem"
+        "409":
+          description: Limite de itens atingido
+        "422":
+          description: Dados incompatíveis
+      security:
+      - bearerAuth: []
+  /api/v1/agenda-items/{id}:
+    put:
+      tags:
+      - agenda-controller
+      operationId: replaceAgendaItem
+      summary: Altera um evento ou uma tarefa
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgendaItemInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgendaItem"
+        "404":
+          description: Item não encontrado
+        "422":
+          description: Dados incompatíveis
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - agenda-controller
+      operationId: deleteAgendaItem
+      summary: Exclui um evento ou uma tarefa
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      responses:
+        "204":
+          description: OK
+        "404":
+          description: Item não encontrado
+      security:
+      - bearerAuth: []
+  /api/v1/sale-payment-accounts:
+    get:
+      tags:
+      - finance-controller
+      operationId: getSalePaymentAccounts
+      summary: Consulta a conta que recebe cada forma de pagamento do PDV
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalePaymentAccounts"
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - finance-controller
+      operationId: saveSalePaymentAccounts
+      summary: Define a conta que recebe cada forma de pagamento do PDV
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalePaymentAccounts"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalePaymentAccounts"
+        "404":
+          description: Conta não encontrada
+        "409":
+          description: Conta arquivada
+      security:
+      - bearerAuth: []
+  /api/v1/platform/accounts/{id}/billing:
+    put:
+      tags:
+      - platform-controller
+      operationId: changeAccountBilling
+      summary: Isenta a conta da cobrança ou retoma a cobrança com novo período de teste
+      parameters:
+      - name: X-Almach-Platform-Grant
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9A-F]{32}$'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountBillingInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountBilling"
+        "409":
+          description: Conta com assinatura ou cobrança desligada
+      security:
+      - bearerAuth: []
+        platformGrant: []
+  /api/v1/auth/google:
+    post:
+      tags:
+      - identity-controller
+      operationId: signInWithGoogle
+      summary: Entra com o código do Google, ou devolve o token para concluir o cadastro
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleSignIn"
+        required: true
+      responses:
+        "200":
+          description: Sessão, escolha de conta (selectionToken e accounts) ou cadastro pendente (signupToken, email e name)
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          description: Código ou identidade recusados
+        "409":
+          description: E-mail já usado por uma conta que precisa entrar com senha ou confirmar o endereço
+  /api/v1/auth/google/register:
+    post:
+      tags:
+      - identity-controller
+      operationId: registerWithGoogle
+      summary: Conclui o cadastro de quem entrou com o Google
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleRegister"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          description: Cadastro expirado
+        "409":
+          description: E-mail já cadastrado
+  /api/v1/message-channels:
+    get:
+      tags: [messaging-controller]
+      operationId: listMessageChannels
+      summary: Lista os canais conectados e as formas de conexão
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/MessageChannels'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/message-channels/whatsapp/signup:
+    post:
+      tags: [messaging-controller]
+      operationId: connectWhatsAppSignup
+      summary: Conclui a conexão feita na janela da Meta
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppSignup'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/MessageChannel'}}}
+        "409": {description: Número conectado a outra empresa}
+        "422": {description: Recusado pela Meta}
+      security:
+      - bearerAuth: []
+  /api/v1/message-channels/whatsapp/token:
+    post:
+      tags: [messaging-controller]
+      operationId: connectWhatsAppToken
+      summary: Conecta um número com token permanente
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppToken'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/MessageChannel'}}}
+        "409": {description: Número conectado a outra empresa}
+        "422": {description: Recusado pela Meta}
+      security:
+      - bearerAuth: []
+  /api/v1/message-channels/{id}:
+    delete:
+      tags: [messaging-controller]
+      operationId: disconnectMessageChannel
+      summary: Desconecta o canal e apaga o token
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "204":
+          description: OK
+      security:
+      - bearerAuth: []
+  /api/v1/message-channels/{id}/templates:
+    get:
+      tags: [messaging-controller]
+      operationId: listMessageTemplates
+      summary: Lista os modelos aprovados que o chat consegue enviar
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/MessageTemplate'}}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations:
+    get:
+      tags: [messaging-controller]
+      operationId: listConversations
+      summary: Lista conversas, da mais recente para a mais antiga
+      parameters:
+      - {name: page, in: query, required: false, schema: {type: integer}}
+      - {name: size, in: query, required: false, schema: {type: integer}}
+      - {name: status, in: query, required: false, schema: {type: string}}
+      - {name: assignee, in: query, required: false, schema: {type: string}}
+      - {name: q, in: query, required: false, schema: {type: string}}
+      - {name: customerId, in: query, required: false, schema: {type: string}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Conversation'}}, page: {type: integer}, size: {type: integer}, totalItems: {type: integer}, totalPages: {type: integer}}}}}
+      security:
+      - bearerAuth: []
+    post:
+      tags: [messaging-controller]
+      operationId: startConversation
+      summary: Abre a conversa com um cliente ou telefone
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewConversation'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/unread:
+    get:
+      tags: [messaging-controller]
+      operationId: countUnreadConversations
+      summary: Conta conversas com mensagens não lidas
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {conversations: {type: integer}}}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/assignees:
+    get:
+      tags: [messaging-controller]
+      operationId: listConversationAssignees
+      summary: Lista quem pode atender
+      parameters:
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: array, items: {type: object, properties: {id: {type: string}, name: {type: string}}}}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}:
+    get:
+      tags: [messaging-controller]
+      operationId: getConversation
+      summary: Consulta uma conversa
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/messages:
+    get:
+      tags: [messaging-controller]
+      operationId: listMessages
+      summary: Lista mensagens, da mais nova para a mais antiga
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - {name: before, in: query, required: false, schema: {type: string}}
+      - {name: size, in: query, required: false, schema: {type: integer}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Message'}}, hasMore: {type: boolean}}}}}
+      security:
+      - bearerAuth: []
+    post:
+      tags: [messaging-controller]
+      operationId: sendMessage
+      summary: Envia texto dentro da janela de 24 horas
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TextMessage'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}
+        "409": {description: Canal desconectado}
+        "422": {description: Janela encerrada (MESSAGE_WINDOW_CLOSED)}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/templates:
+    post:
+      tags: [messaging-controller]
+      operationId: sendTemplateMessage
+      summary: Envia um modelo aprovado
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateMessage'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/attachments:
+    post:
+      tags: [messaging-controller]
+      operationId: sendAttachment
+      summary: Envia imagem ou documento de até 5 MB
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttachmentMessage'}}}}
+      responses:
+        "201":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/read:
+    post:
+      tags: [messaging-controller]
+      operationId: readConversation
+      summary: Marca como lida
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "204":
+          description: OK
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/status:
+    put:
+      tags: [messaging-controller]
+      operationId: changeConversationStatus
+      summary: Encerra ou reabre
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConversationStatus'}}}}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/assignee:
+    put:
+      tags: [messaging-controller]
+      operationId: assignConversation
+      summary: Define quem atende
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConversationAssignee'}}}}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/conversations/{id}/customer:
+    put:
+      tags: [messaging-controller]
+      operationId: linkConversationCustomer
+      summary: Vincula o cliente cadastrado
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConversationCustomer'}}}}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}
+      security:
+      - bearerAuth: []
+  /api/v1/messages/{id}/media:
+    get:
+      tags: [messaging-controller]
+      operationId: getMessageMedia
+      summary: Baixa o arquivo da mensagem
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      - name: X-Workspace-Id
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[0-9A-F]{32}$'}
+      responses:
+        "200":
+          description: OK
+      security:
+      - bearerAuth: []
+  /api/v1/messaging/webhook:
+    get:
+      tags: [messaging-controller]
+      operationId: verifyMessagingWebhook
+      summary: Confirma o endereço para a Meta
+      responses:
+        "200": {description: Desafio devolvido}
+        "403": {description: Token inválido}
+    post:
+      tags: [messaging-controller]
+      operationId: receiveMessagingWebhook
+      summary: Recebe avisos da Meta, autenticados por X-Hub-Signature-256
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Gravado}
+        "403": {description: Assinatura inválida}
+  /api/v1/realtime:
+    get:
+      tags: [realtime-controller]
+      operationId: getRealtimeAccess
+      summary: Endereço e tokens de curta duração para os eventos da empresa ativa
+      parameters:
+      - {name: X-Workspace-Id, in: header, required: false, schema: {type: string, pattern: '^[0-9A-F]{32}$'}}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/RealtimeAccess'}}}
+      security:
+      - bearerAuth: []
 components:
   schemas:
+    RealtimeTopic: {type: object, required: [channel, token], properties: {channel: {type: string}, token: {type: string}}}
+    RealtimeAccess:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        url: {type: string, description: Endereço WebSocket. Um caminho usa o domínio da aplicação}
+        token: {type: string}
+        topics:
+          type: object
+          properties:
+            messages: {$ref: '#/components/schemas/RealtimeTopic'}
+            sales: {$ref: '#/components/schemas/RealtimeTopic'}
+    WhatsAppSignup: {type: object, required: [code, accountId], properties: {code: {type: string}, accountId: {type: string}, phoneNumberId: {type: string}}}
+    WhatsAppToken: {type: object, required: [accessToken, accountId, phoneNumberId], properties: {accessToken: {type: string}, accountId: {type: string}, phoneNumberId: {type: string}}}
+    MessageChannel:
+      type: object
+      required: [id, provider, displayName, displayAddress, status, sharedWithApp]
+      properties:
+        id: {type: string}
+        provider: {type: string, enum: [WHATSAPP]}
+        displayName: {type: string}
+        displayAddress: {type: string}
+        status: {type: string, enum: [ACTIVE, ERROR, DISCONNECTED]}
+        statusDetail: {type: string, nullable: true}
+        sharedWithApp: {type: boolean, description: O número continua no aplicativo do celular}
+        tokenExpiresAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+    MessageChannels:
+      type: object
+      required: [available, channels]
+      properties:
+        available: {type: boolean, description: O sistema tem as credenciais da Meta}
+        signup: {type: object, required: [appId, configurationId, version], properties: {appId: {type: string}, configurationId: {type: string}, version: {type: string}}}
+        channels: {type: array, items: {$ref: '#/components/schemas/MessageChannel'}}
+    MessageTemplate:
+      type: object
+      required: [name, language, category, body, buttons, fields]
+      properties:
+        name: {type: string}
+        language: {type: string}
+        category: {type: string}
+        header: {type: string, nullable: true}
+        body: {type: string}
+        footer: {type: string, nullable: true}
+        buttons: {type: array, items: {type: string}}
+        fields: {type: array, items: {type: object, required: [part, name], properties: {part: {type: string}, name: {type: string}}}}
+    Conversation:
+      type: object
+      required: [id, channelId, provider, channelName, channelStatus, contactName, status, unreadCount, lastMessageAt, lastMessagePreview, version]
+      properties:
+        id: {type: string}
+        channelId: {type: string}
+        provider: {type: string, enum: [WHATSAPP]}
+        channelName: {type: string}
+        channelStatus: {type: string, enum: [ACTIVE, ERROR, DISCONNECTED]}
+        customerId: {type: string, nullable: true}
+        customerName: {type: string, nullable: true}
+        contactName: {type: string}
+        contactUsername: {type: string, nullable: true}
+        contactPhone: {type: string, nullable: true}
+        status: {type: string, enum: [OPEN, CLOSED]}
+        assignedUserId: {type: string, nullable: true}
+        assignedName: {type: string, nullable: true}
+        unreadCount: {type: integer}
+        lastMessageAt: {type: string, format: date-time}
+        lastMessagePreview: {type: string}
+        lastMessageDirection: {type: string, nullable: true, enum: [IN, OUT]}
+        windowEndsAt: {type: string, format: date-time, nullable: true, description: Fim das 24 horas para mensagem livre}
+        version: {type: integer, format: int64, description: Aumenta a cada mudança}
+    Message:
+      type: object
+      required: [id, conversationId, direction, kind, body, status, occurredAt, hasMedia, version]
+      properties:
+        id: {type: string}
+        direction: {type: string, enum: [IN, OUT]}
+        kind: {type: string, enum: [TEXT, IMAGE, AUDIO, VIDEO, DOCUMENT, STICKER, LOCATION, CONTACTS, REACTION, TEMPLATE, UNSUPPORTED]}
+        body: {type: string}
+        status: {type: string, enum: [RECEIVED, PENDING, UNCONFIRMED, SENT, DELIVERED, READ, FAILED]}
+        errorDetail: {type: string, nullable: true}
+        occurredAt: {type: string, format: date-time}
+        mediaType: {type: string, nullable: true}
+        mediaName: {type: string, nullable: true}
+        mediaStatus: {type: string, nullable: true}
+        hasMedia: {type: boolean}
+        senderName: {type: string, nullable: true}
+        replyTo: {type: string, nullable: true}
+        replyToBody: {type: string, nullable: true}
+        conversationId: {type: string}
+        clientKey: {type: string, nullable: true, description: Idempotency-Key usada no envio}
+        version: {type: integer, format: int64, description: Aumenta a cada mudança}
+    NewConversation: {type: object, required: [channelId], properties: {channelId: {type: string}, customerId: {type: string}, phone: {type: string}, name: {type: string}}}
+    TextMessage: {type: object, required: [text], properties: {text: {type: string, maxLength: 4096}, replyTo: {type: string}}}
+    TemplateMessage: {type: object, required: [name, language, values], properties: {name: {type: string}, language: {type: string}, values: {type: array, items: {type: string}}}}
+    AttachmentMessage: {type: object, required: [name, data], properties: {name: {type: string}, data: {type: string, format: byte}, caption: {type: string}}}
+    ConversationStatus: {type: object, required: [status], properties: {status: {type: string, enum: [OPEN, CLOSED]}}}
+    ConversationAssignee: {type: object, properties: {userId: {type: string, nullable: true}}}
+    ConversationCustomer: {type: object, properties: {customerId: {type: string, nullable: true}}}
+    GoogleSignIn:
+      type: object
+      required: [code, codeVerifier, nonce]
+      properties:
+        code: {type: string, maxLength: 2048}
+        codeVerifier: {type: string, maxLength: 128}
+        nonce: {type: string, maxLength: 128}
+    GoogleRegister:
+      type: object
+      required: [signupToken, fullName, workspace, termsVersion]
+      properties:
+        signupToken: {type: string, maxLength: 4096}
+        fullName: {type: string, maxLength: 160}
+        termsVersion: {type: string, example: '2026-12-23'}
+        workspace:
+          $ref: "#/components/schemas/WorkspaceInput"
+    AgendaItemInput:
+      type: object
+      required: [kind, title, status]
+      properties:
+        kind: {type: string, enum: [EVENT, TASK]}
+        title: {type: string, minLength: 1, maxLength: 160}
+        date: {type: string, format: date, nullable: true, description: Obrigatória para eventos}
+        status: {type: string, enum: [CONFIRMED, BUSY, DECLINED, TODO, IN_PROGRESS, DONE]}
+        allDay: {type: boolean, default: false}
+        startTime: {type: string, nullable: true, example: '09:00'}
+        endTime: {type: string, nullable: true, example: '10:00'}
+        location: {type: string, maxLength: 200}
+    AgendaItem:
+      allOf:
+      - $ref: "#/components/schemas/AgendaItemInput"
+      - type: object
+        required: [id]
+        properties:
+          id: {type: string, pattern: '^[0-9A-F]{32}$'}
+    SalePaymentAccounts:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [method]
+            properties:
+              method: {type: string, enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, OTHER]}
+              financialAccountId: {type: string, pattern: '^[0-9A-F]{32}$', nullable: true, description: 'Sem conta, o valor fica a receber'}
+    AccountBillingInput:
+      type: object
+      required: [exempt]
+      properties:
+        exempt: {type: boolean}
+    AccountBilling:
+      type: object
+      properties:
+        subscriptionStatus: {type: string}
+        trialEndsAt: {type: string, format: date-time, nullable: true}
     BillingPlanInput:
       type: object
       required: [planCode]
@@ -4379,6 +5158,10 @@ components:
     Accept:
       type: object
       properties:
+        termsVersion:
+          type: string
+          description: Data de publicação dos termos aceitos
+          example: '2026-12-23'
         accountSlug:
           type: string
           maxLength: 96
@@ -4396,6 +5179,7 @@ components:
           maxLength: 72
           minLength: 10
       required:
+      - termsVersion
       - password
       - token
       - accountSlug
@@ -4598,6 +5382,8 @@ components:
     WorkspaceInput:
       type: object
       properties:
+        profile:
+          $ref: "#/components/schemas/WorkspacePatch"
         legalName:
           type: string
           maxLength: 160
@@ -4805,6 +5591,10 @@ components:
     Register:
       type: object
       properties:
+        termsVersion:
+          type: string
+          description: Data de publicação dos termos aceitos
+          example: '2026-12-23'
         fullName:
           type: string
           maxLength: 160
@@ -4821,6 +5611,7 @@ components:
         workspace:
           $ref: "#/components/schemas/WorkspaceInput"
       required:
+      - termsVersion
       - workspace
       - email
       - fullName
@@ -5001,6 +5792,14 @@ components:
     WorkspacePatch:
       type: object
       properties:
+        taxRegime:
+          type: string
+          description: Código de Regime Tributário da NF-e
+          enum: ["", SIMPLES_NACIONAL, SIMPLES_EXCESS, REGULAR, MEI]
+        cityCode:
+          type: string
+          description: Código IBGE do município
+          example: "3550308"
         decimalPlaces:
           type: integer
           minimum: 0

@@ -29,10 +29,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "almach.dev-mode=true", "almach.require-email-verification=false", "almach.mail-from=",
         "almach.bff-secret=" + ApiTestSupport.BFF_SECRET, "almach.public-hosts=localhost",
-        "ALMACH_PURGE_INITIAL_DELAY_MS=3600000"})
+        "ALMACH_PURGE_INITIAL_DELAY_MS=3600000",
+        "ALMACH_TRIAL_INITIAL_DELAY_MS=3600000"})
 public abstract class ApiTestSupport {
     protected static final String BFF_SECRET = "integration-test-bff-secret";
     protected static final String PASSWORD = "integration-password";
+    protected static final String TERMS = "2026-12-23";
     protected static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
             .withDatabaseName("almach").withUsername("postgres").withPassword("migrator")
@@ -98,7 +100,7 @@ public abstract class ApiTestSupport {
     protected Actor register() {
         String email = UUID.randomUUID() + "@example.test";
         var session = call("POST", "/auth/register", Map.of("fullName", "Test Owner", "email", email,
-                "password", PASSWORD, "workspace", Map.of("legalName", "Company " + email)), fromAddress(randomAddress()));
+                "password", PASSWORD, "termsVersion", TERMS, "workspace", Map.of("legalName", "Company " + email)), fromAddress(randomAddress()));
         assertThat(session.status()).as(session.body().toString()).isEqualTo(201);
         return actor(session.body(), email);
     }
@@ -165,6 +167,11 @@ public abstract class ApiTestSupport {
 
         public String financialAccount(String balance) {
             return post("/financial-accounts", Map.of("name", "Bank", "type", "BANK", "initialBalance", balance,
+                    "openingDate", TODAY.toString())).expect(201).text("id");
+        }
+
+        public String financialAccount(String type, String balance) {
+            return post("/financial-accounts", Map.of("name", type, "type", type, "initialBalance", balance,
                     "openingDate", TODAY.toString())).expect(201).text("id");
         }
 

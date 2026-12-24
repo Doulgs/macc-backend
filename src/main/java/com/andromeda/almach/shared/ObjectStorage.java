@@ -74,6 +74,17 @@ public class ObjectStorage {
         }
     }
 
+    public byte[] get(String key) {
+        try {
+            return require().getObjectAsBytes(request -> request.bucket(bucket).key(key)).asByteArray();
+        } catch (ApiError disabled) {
+            throw disabled;
+        } catch (RuntimeException error) {
+            log.warn("Object storage download failed for {}", key, error);
+            throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Arquivo indisponível no momento.");
+        }
+    }
+
     /** Best effort: a failure leaves an orphan object, never an error for the caller. */
     public void delete(String key) {
         if (key == null || !enabled()) return;

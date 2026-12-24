@@ -1,11 +1,13 @@
 package com.andromeda.almach.finance;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 final class FinanceRequests {
@@ -70,5 +72,13 @@ final class FinanceRequests {
     }
 
     record Reverse(@Size(max = 240) String reason, LocalDate effectiveDate) {
+    }
+
+    record SalePaymentAccounts(@NotNull @Size(min = 1, max = 5) List<@NotNull @Valid SalePaymentAccount> accounts) {
+    }
+
+    /** Without an account, the amount stays as a receivable. */
+    record SalePaymentAccount(@NotNull @Pattern(regexp = "CASH|PIX|DEBIT_CARD|CREDIT_CARD|OTHER") String method,
+                              UUID financialAccountId) {
     }
 }

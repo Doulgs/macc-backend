@@ -17,8 +17,10 @@ import static com.andromeda.almach.finance.FinanceRequests.*;
 class FinanceController {
     private final FinanceService finance;
     private final ObligationService obligations;
+    private final SaleReceipts saleReceipts;
 
-    FinanceController(FinanceService finance, ObligationService obligations) {
+    FinanceController(FinanceService finance, ObligationService obligations, SaleReceipts saleReceipts) {
+        this.saleReceipts = saleReceipts;
         this.finance = finance;
         this.obligations = obligations;
     }
@@ -43,6 +45,16 @@ class FinanceController {
         String resource = resource(request);
         return resource.equals("payables") || resource.equals("receivables")
                 ? obligations.get(resource, id) : finance.get(resource, id);
+    }
+
+    @GetMapping("/sale-payment-accounts")
+    Object salePaymentAccounts() {
+        return saleReceipts.read();
+    }
+
+    @PutMapping("/sale-payment-accounts")
+    Object saveSalePaymentAccounts(@Valid @RequestBody SalePaymentAccounts input) {
+        return saleReceipts.save(input);
     }
 
     @PostMapping("/financial-accounts")

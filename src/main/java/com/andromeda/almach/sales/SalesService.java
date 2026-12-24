@@ -1,6 +1,8 @@
 package com.andromeda.almach.sales;
 
+import com.andromeda.almach.finance.SaleReceipts;
 import com.andromeda.almach.purchasing.CatalogFiscal;
+import com.andromeda.almach.realtime.Realtime;
 import com.andromeda.almach.shared.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,12 @@ import java.util.*;
 class SalesService {
     private static final String FEATURE = "SALES";
     private static final String SALES = "sales";
+    /** Given away, so nobody owes it and no money comes in. */
+    private static final Set<String> WAIVED = Set.of("COUPON", "COURTESY");
+    private static final Map<String, String> TENDER_LABELS = Map.of("CASH", "dinheiro", "PIX", "Pix",
+            "DEBIT_CARD", "cartão de débito", "CREDIT_CARD", "cartão de crédito", "STORE_CREDIT", "crédito loja", "OTHER", "outras");
+    /** Usual settlement time of what is not received at the counter. */
+    private static final Map<String, Integer> SETTLEMENT_DAYS = Map.of("DEBIT_CARD", 1, "CREDIT_CARD", 30, "STORE_CREDIT", 30);
     private final Scope scope;
     private final CatalogStock stock;
     private final SqlStore store;
@@ -22,7 +30,12 @@ class SalesService {
     private final Idempotency idempotency;
     private final Audit audit;
     private final CustomerProfiles profiles;
-    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit, CustomerProfiles profiles, CatalogStock stock) {
+    private final SaleReceipts receipts;
+    private final Realtime realtime;
+    SalesService(Scope scope, SqlStore store, WorkspaceRecords records, Idempotency idempotency, Audit audit, CustomerProfiles profiles, CatalogStock stock,
+                 SaleReceipts receipts, Realtime realtime) {
+        this.realtime = realtime;
+        this.receipts = receipts;
         this.stock = stock;
         this.scope = scope;
         this.store = store;
@@ -316,7 +329,7 @@ class SalesService {
             store.insert("sale_payments", context, "sale_id", id, "sequence", ++sequence, "method", payment.method(),
                     "amount", Money.amount(payment.amount(), false));
         }
-        return detail(context, sale);
+        return changed(context, sale);
     }
 
     Map<String, Object> command(UUID id, String action, SalesController.Command input, String key) {
@@ -332,32 +345,70 @@ class SalesService {
     private Map<String, Object> confirm(Scope.Context context, Map<String, Object> sale, UUID id) {
         if (!"DRAFT".equals(sale.get("status"))) throw ApiError.conflict("Somente rascunhos podem ser confirmados.");
         stock.consume(context, id);
-        int count = (Integer) sale.get("installmentCount");
-        int interval = (Integer) sale.get("intervalDays");
-        LocalDate first = (LocalDate) sale.get("firstDueDate");
-        BigDecimal total = SqlStore.decimal(sale, "total");
-        BigDecimal regular = total.divide(BigDecimal.valueOf(count), 2, RoundingMode.DOWN);
-        BigDecimal last = total.subtract(regular.multiply(BigDecimal.valueOf(count - 1L)));
-        for (int number = 1; number <= count; number++) {
-            BigDecimal amount = number == count ? last : regular;
-            LocalDate due = first.plusDays((number - 1L) * interval);
-            String description = "Venda " + sale.get("saleNumber") + " · parcela " + number + "/" + count;
-            var receivable = store.insert("receivables", context, "customer_id", sale.get("customerId"), "sale_id", id,
-                    "installment_number", number, "description", description, "original_amount", amount,
-                    "outstanding_amount", amount, "due_date", due);
-            store.insert("sale_installments", context, "sale_id", id, "sequence", number, "due_date", due,
-                    "amount", amount, "receivable_id", receivable.get("id"));
-        }
+        int sequence = receive(context, sale, id);
+        BigDecimal tendered = SqlStore.decimal(sale, "paidTotal").subtract(SqlStore.decimal(sale, "changeAmount"));
+        BigDecimal total = SqlStore.decimal(sale, "total").subtract(tendered);
+        if (total.signum() > 0) installments(context, sale, id, total, sequence);
         audit.record(context, "CONFIRM", "SALE", id);
-        return detail(context, store.require("""
+        return changed(context, store.require("""
                 update sales set status='CONFIRMED',confirmed_at=now(),version=version+1,updated_at=now()
                 where tenant=? and workspace_id=? and id=? returning *
                 """, context.tenant(), context.workspaceId(), id));
     }
 
+    /** Turns each tender into money in an account or into a receivable, and returns the last sequence used. */
+    private int receive(Scope.Context context, Map<String, Object> sale, UUID id) {
+        var tenders = store.rows("""
+                select method,sum(amount) as amount from sale_payments where tenant=? and workspace_id=? and sale_id=?
+                group by method order by min(sequence)
+                """, context.tenant(), context.workspaceId(), id);
+        tenders.removeIf(tender -> WAIVED.contains(tender.get("method")));
+        if (tenders.isEmpty()) return 0;
+        var accounts = receipts.accounts(context);
+        receipts.lock(context, tenders.stream().map(tender -> accounts.get(tender.get("method"))).filter(Objects::nonNull).toList());
+        LocalDate today = LocalDate.now(records.timezone(context));
+        int sequence = 0;
+        for (var tender : tenders) {
+            String method = (String) tender.get("method");
+            BigDecimal amount = SqlStore.decimal(tender, "amount");
+            if (method.equals("CASH")) amount = amount.subtract(SqlStore.decimal(sale, "changeAmount"));
+            if (amount.signum() <= 0) continue;
+            UUID account = accounts.get(method);
+            LocalDate due = account == null ? today.plusDays(SETTLEMENT_DAYS.getOrDefault(method, 0)) : today;
+            var receivable = receivable(context, sale, id, ++sequence, amount, due, TENDER_LABELS.get(method));
+            if (account != null) receipts.settle(context, receivable, account);
+        }
+        return sequence;
+    }
+
+    private Map<String, Object> receivable(Scope.Context context, Map<String, Object> sale, UUID id, int number,
+                                           BigDecimal amount, LocalDate due, String label) {
+        var receivable = store.insert("receivables", context, "customer_id", sale.get("customerId"), "sale_id", id,
+                "installment_number", number, "description", "Venda " + sale.get("saleNumber") + " · " + label,
+                "original_amount", amount, "outstanding_amount", amount, "due_date", due);
+        store.insert("sale_installments", context, "sale_id", id, "sequence", number, "due_date", due,
+                "amount", amount, "receivable_id", receivable.get("id"));
+        return receivable;
+    }
+
+    private void installments(Scope.Context context, Map<String, Object> sale, UUID id, BigDecimal total, int sequence) {
+        // A small remainder after the tenders may not reach one cent for each installment.
+        int count = (int) Math.min((Integer) sale.get("installmentCount"), total.movePointRight(2).longValue());
+        int interval = (Integer) sale.get("intervalDays");
+        LocalDate first = (LocalDate) sale.get("firstDueDate");
+        BigDecimal regular = total.divide(BigDecimal.valueOf(count), 2, RoundingMode.DOWN);
+        BigDecimal last = total.subtract(regular.multiply(BigDecimal.valueOf(count - 1L)));
+        for (int number = 1; number <= count; number++) {
+            BigDecimal amount = number == count ? last : regular;
+            LocalDate due = first.plusDays((number - 1L) * interval);
+            receivable(context, sale, id, sequence + number, amount, due, "parcela " + number + "/" + count);
+        }
+    }
+
     private Map<String, Object> cancel(Scope.Context context, Map<String, Object> sale, UUID id) {
         if (!List.of("DRAFT", "CONFIRMED").contains(sale.get("status")))
             throw ApiError.conflict("A venda já foi cancelada.");
+        receipts.reverse(context, id);
         var receivables = store.rows("""
                 select id,original_amount,outstanding_amount from receivables where tenant=? and workspace_id=? and sale_id=?
                 order by id for update
@@ -371,7 +422,7 @@ class SalesService {
                 """, context.tenant(), context.workspaceId(), id);
         if ("CONFIRMED".equals(sale.get("status"))) stock.reverse(context, id);
         audit.record(context, "CANCEL", "SALE", id);
-        return detail(context, store.require("""
+        return changed(context, store.require("""
                 update sales set status='CANCELED',version=version+1,updated_at=now()
                 where tenant=? and workspace_id=? and id=? returning *
                 """, context.tenant(), context.workspaceId(), id));
@@ -410,6 +461,16 @@ class SalesService {
         }
         profiles.enrich(customer, context, id);
         return customer;
+    }
+
+    /** Tells the open screens, once the transaction ends. The version of the sale makes each change unique. */
+    private Map<String, Object> changed(Scope.Context context, Map<String, Object> row) {
+        var sale = detail(context, row);
+        var event = new LinkedHashMap<String, Object>();
+        for (String field : List.of("id", "saleNumber", "saleDate", "status", "total", "currency", "customerId", "customerName", "version"))
+            event.put(field, sale.get(field));
+        realtime.publish(SALES, context.workspaceId(), "sale.changed", sale.get("id") + "." + sale.get("version"), event);
+        return sale;
     }
 
     private Map<String, Object> detail(Scope.Context context, Map<String, Object> sale) {

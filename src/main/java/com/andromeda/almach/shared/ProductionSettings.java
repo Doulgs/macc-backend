@@ -19,6 +19,9 @@ class ProductionSettings {
                        @Value("${almach.dev-mode}") boolean devMode,
                        @Value("${almach.mail-from}") String mailFrom,
                        @Value("${spring.mail.host:}") String mailHost,
+                       @Value("${almach.meta.app-id}") String metaAppId, @Value("${almach.meta.app-secret}") String metaSecret,
+                       @Value("${almach.meta.verify-token}") String metaVerifyToken, @Value("${almach.secrets-key}") String secretsKey,
+                       @Value("${almach.realtime.api-url}") String realtimeUrl,
                        @Value("${almach.billing.stripe-key}") String stripeKey,
                        @Value("${almach.billing.stripe-webhook-secret}") String webhookSecret) {
         if (devMode) throw new IllegalStateException("ALMACH_DEV_MODE must be off in production");
@@ -33,6 +36,10 @@ class ProductionSettings {
             LoggerFactory.getLogger(ProductionSettings.class).warn(
                     "Stripe is not configured with a live key: customers will not be charged");
         }
+        if (!metaAppId.isBlank() && (metaSecret.isBlank() || metaVerifyToken.isBlank() || secretsKey.isBlank()))
+            throw new IllegalStateException("META_APP_ID requires META_APP_SECRET, META_VERIFY_TOKEN and ALMACH_SECRETS_KEY");
+        if (realtimeUrl.isBlank()) LoggerFactory.getLogger(ProductionSettings.class).warn(
+                "Realtime is not configured: messages and sales will take some seconds to appear on open screens");
         if (mailFrom.isBlank() || mailHost.isBlank()) {
             LoggerFactory.getLogger(ProductionSettings.class).warn(
                     "SMTP is not configured: verification, invitation and password recovery e-mails will not be sent");

@@ -14,15 +14,15 @@ import java.util.*;
 @Component
 public class Scope {
     private static final Set<String> READ = Set.of("financial.read", "budget.read", "sales.read", "customer.read",
-            "catalog.read", "dashboard.read", "reports.read", "workflows.read", "workspaces.read");
+            "catalog.read", "dashboard.read", "reports.read", "workflows.read", "workspaces.read", "messages.read");
     private static final Set<String> SALES_READ = Set.of("sales.read", "customer.read", "catalog.read",
-            "dashboard.read", "workspaces.read");
+            "dashboard.read", "workspaces.read", "messages.read");
     private static final Set<String> FINANCE = Set.of("financial.write", "transactions.confirm", "transactions.reverse",
-            "transfers.create", "budget.write", "budget.submit", "reports.export");
+            "transfers.create", "budget.write", "budget.submit", "reports.export", "messages.write");
     private static final Set<String> SALES = Set.of("sales.write", "sales.confirm", "sales.cancel",
-            "customer.write", "catalog.write");
+            "customer.write", "catalog.write", "messages.write");
     private static final Set<String> ADMIN = Set.of("budget.approve", "workflows.write", "workflows.publish",
-            "users.invite", "users.read", "users.manage");
+            "users.invite", "users.read", "users.manage", "messages.manage");
     private final SqlStore store;
     private final TrustedBrand brand;
     private final HttpServletRequest request;
@@ -63,6 +63,10 @@ public class Scope {
 
     public void authenticateUser(UUID userId) {
         store.row("select set_config('app.auth_user_id', ?, true)", userId.toString());
+    }
+
+    public void authenticateSubject(String subject) {
+        store.row("select set_config('app.auth_subject', ?, true)", subject);
     }
 
     public void authenticateToken(String hash) {

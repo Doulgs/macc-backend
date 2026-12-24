@@ -19,8 +19,11 @@ class IdentityController {
     private final TeamService team;
     private final AuthRateLimit limits;
     private final TrustedBrand brand;
+    private final GoogleSignIn google;
 
-    IdentityController(AuthService auth, WorkspaceService workspaces, TeamService team, AuthRateLimit limits, TrustedBrand brand) {
+    IdentityController(AuthService auth, WorkspaceService workspaces, TeamService team, AuthRateLimit limits, TrustedBrand brand,
+                       GoogleSignIn google) {
+        this.google = google;
         this.auth = auth;
         this.workspaces = workspaces;
         this.team = team;
@@ -32,7 +35,8 @@ class IdentityController {
     Map<String, Object> branding(HttpServletRequest request) {
         var result = brand.resolve(request);
         result.remove("id");
-        result.put("loginOptions", Map.of("accountSlugRequired", false));
+        result.put("loginOptions", google.enabled() ? Map.of("accountSlugRequired", false, "google", google.options())
+                : Map.of("accountSlugRequired", false));
         return result;
     }
 
@@ -49,6 +53,21 @@ class IdentityController {
         limits.take(request, "login", AuthService.normalizedEmail(body.email()), 8);
         var result = auth.login(body, request);
         return result.session() != null ? result.session() : result;
+    }
+
+    @PostMapping("/auth/google")
+    Object google(@Valid @RequestBody Google body, HttpServletRequest request) {
+        limits.take(request, "google", null, 8);
+        // Google is called before the transaction, so a slow reply does not hold a database connection.
+        var person = google.authenticate(body.code(), body.codeVerifier(), body.nonce(), auth.googleRedirectUri(request));
+        return auth.google(person, request);
+    }
+
+    @PostMapping("/auth/google/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    AuthService.Session registerWithGoogle(@Valid @RequestBody GoogleRegister body, HttpServletRequest request) {
+        limits.take(request, "register", body.signupToken(), 5);
+        return auth.registerWithGoogle(body, request);
     }
 
     @PostMapping("/auth/select-account")

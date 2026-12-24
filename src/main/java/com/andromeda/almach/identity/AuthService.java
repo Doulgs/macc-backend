@@ -4,6 +4,8 @@ import com.andromeda.almach.billing.BillingService;
 import com.andromeda.almach.shared.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -40,9 +42,12 @@ class AuthService {
     private final String frontend;
     private final BillingService billing;
     private final String dummyPassword;
+    private final GoogleSignIn google;
+
     AuthService(SqlStore store, Scope scope, TrustedBrand brand, PasswordEncoder passwords, JwtEncoder jwt,
-                WorkspaceService workspaces, EmailOutbox mail, Audit audit, BillingService billing,
+                WorkspaceService workspaces, EmailOutbox mail, Audit audit, BillingService billing, GoogleSignIn google,
                 @Value("${almach.frontend-url}") String frontend) {
+        this.google = google;
         this.store = store;
         this.scope = scope;
         this.brand = brand;
@@ -99,31 +104,100 @@ class AuthService {
                 return newSession(new AccountRef(existingId, owner, (String) existing.get("slug")), user, newId(), Instant.now().plus(REFRESH_DAYS, ChronoUnit.DAYS));
             }
         }
-        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", "register:slug:" + slug);
-        if (Boolean.TRUE.equals(store.scalar("select almach_slug_taken(?)", Boolean.class, slug))) {
-            slug += "-" + tenant.toString().substring(24);
-        }
+        slug = uniqueSlug(slug, tenant);
         var user = identifyOrCreate(input.fullName(), email, input.password(), false);
         var workspace = new AccountRef(tenant, owner, slug);
-        scope.bind(tenant, owner, null);
-        store.row("select almach_provision_account(?,?,?,?)",
-                tenant, owner, input.workspace().legalName().strip(), slug);
-        billing.start(tenant, owner);
-        linkAccount(workspace, (UUID) user.get("id"), "OWNER");
         UUID userId = (UUID) user.get("id");
-        var primaryWorkspace = workspaces.create(tenant, owner, userId, input.workspace(), true);
-        store.update("""
-                insert into account_features (tenant,tenant_owner,account_id,feature_id,enabled)
-                select ?,?,?,id,default_enabled from almach_feature_catalog()
-                """, tenant, owner, tenant);
+        provision(workspace, userId, input.workspace(), input.termsVersion());
         if (user.get("emailVerifiedAt") == null) sendChallenge(workspace, user, email, false, request);
         if (key != null) {
             store.insert("idempotency_keys", tenant, owner, null, "key", key, "actor_user_id", userId,
                     "endpoint", "REGISTER", "payload_hash", requestHash, "response_status", 201);
         }
+        return newSession(workspace, user, newId(), Instant.now().plus(REFRESH_DAYS, ChronoUnit.DAYS));
+    }
+
+    private String uniqueSlug(String slug, UUID tenant) {
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", "register:slug:" + slug);
+        return Boolean.TRUE.equals(store.scalar("select almach_slug_taken(?)", Boolean.class, slug))
+                ? slug + "-" + tenant.toString().substring(24) : slug;
+    }
+
+    private void provision(AccountRef workspace, UUID userId, IdentityRequests.WorkspaceInput input, String termsVersion) {
+        UUID tenant = workspace.id();
+        UUID owner = workspace.owner();
+        scope.bind(tenant, owner, null);
+        store.row("select almach_provision_account(?,?,?,?)",
+                tenant, owner, input.legalName().strip(), workspace.slug());
+        billing.start(tenant, owner);
+        linkAccount(workspace, userId, "OWNER");
+        acceptTerms(workspace, userId, termsVersion);
+        var primaryWorkspace = workspaces.create(tenant, owner, userId, input, true);
+        store.update("""
+                insert into account_features (tenant,tenant_owner,account_id,feature_id,enabled)
+                select ?,?,?,id,default_enabled from almach_feature_catalog()
+                """, tenant, owner, tenant);
         audit.record(new Scope.Context(tenant, owner, userId, (UUID) primaryWorkspace.get("id"), "OWNER", "OWNER"),
                 "REGISTER", "ACCOUNT", tenant);
+    }
+
+    /** Signs in, asks which account to open, or returns the token that lets a new person finish the registration. */
+    @Transactional
+    Object google(GoogleSignIn.Person person, HttpServletRequest request) {
+        UUID owner = (UUID) brand.resolve(request).get("id");
+        scope.bind(owner, owner, null);
+        scope.authenticateSubject(person.subject());
+        UUID linked = store.scalar("select (select user_id from user_identities where provider='GOOGLE' and subject=?)",
+                UUID.class, person.subject());
+        Map<String, Object> user;
+        if (linked != null) {
+            scope.authenticateUser(linked);
+            user = store.row("select id,status,session_version from users where id=? for update", linked);
+        } else {
+            user = lockIdentity(person.email());
+            if (user == null) return new GoogleSignup(google.signupToken(person), person.email(), person.name());
+            // Whoever created this account never proved to own the address, so Google cannot open it.
+            if (user.get("emailVerifiedAt") == null) throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_EMAIL_UNCONFIRMED",
+                    "Já existe uma conta com este e-mail, ainda não confirmada. Use a recuperação de senha para confirmar que ele é seu.");
+            if (!person.authoritative()) throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_PASSWORD_REQUIRED",
+                    "Já existe uma conta com este e-mail. Entre com a sua senha.");
+            if ("ACTIVE".equals(user.get("status"))) linkGoogle(person, (UUID) user.get("id"));
+        }
+        if (user == null || !"ACTIVE".equals(user.get("status"))) throw ApiError.unauthorized();
+        var result = openAccounts(owner, user, null);
+        return result.session() != null ? result.session() : result;
+    }
+
+    @Transactional
+    Session registerWithGoogle(IdentityRequests.GoogleRegister input, HttpServletRequest request) {
+        UUID owner = (UUID) brand.resolve(request).get("id");
+        var person = google.readSignup(input.signupToken());
+        UUID tenant = newId();
+        String slug = uniqueSlug(slug(input.workspace().legalName()), tenant);
+        scope.bind(owner, owner, null);
+        store.row("select pg_advisory_xact_lock(hashtextextended(?,0))", "user:" + person.email());
+        if (lockIdentity(person.email()) != null) throw ApiError.conflict("Já existe uma conta com este e-mail. Entre com o Google ou com a sua senha.");
+        // Nobody knows this password. The person can create one with the password recovery.
+        var user = identifyOrCreate(input.fullName(), person.email(), Tokens.generate(), true);
+        scope.authenticateUser((UUID) user.get("id"));
+        linkGoogle(person, (UUID) user.get("id"));
+        var workspace = new AccountRef(tenant, owner, slug);
+        provision(workspace, (UUID) user.get("id"), input.workspace(), input.termsVersion());
         return newSession(workspace, user, newId(), Instant.now().plus(REFRESH_DAYS, ChronoUnit.DAYS));
+    }
+
+    String googleRedirectUri(HttpServletRequest request) {
+        return brand.frontendOrigin(request, frontend) + "/api/auth/google/callback";
+    }
+
+    private void linkGoogle(GoogleSignIn.Person person, UUID userId) {
+        scope.authenticateSubject(person.subject());
+        try {
+            store.update("insert into user_identities (user_id,provider,subject) values (?,'GOOGLE',?)", userId, person.subject());
+        } catch (DuplicateKeyException another) {
+            throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_PASSWORD_REQUIRED",
+                    "Esta conta já usa outro acesso do Google. Entre com a sua senha.");
+        }
     }
 
     @Transactional
@@ -135,10 +209,14 @@ class AuthService {
         scope.authenticateEmail(email);
         var identity = lockIdentity(email);
         if (!matches(input.password(), identity) || !"ACTIVE".equals(identity.get("status"))) throw ApiError.unauthorized();
+        return openAccounts(owner, identity, input.accountSlug());
+    }
+
+    private LoginResult openAccounts(UUID owner, Map<String, Object> identity, String accountSlug) {
         UUID identityId = (UUID) identity.get("id");
         var accounts = store.rows("select * from almach_user_accounts(?,?)", owner, identityId);
-        if (input.accountSlug() != null && !input.accountSlug().isBlank()) {
-            String slug = input.accountSlug().strip().toLowerCase(Locale.ROOT);
+        if (accountSlug != null && !accountSlug.isBlank()) {
+            String slug = accountSlug.strip().toLowerCase(Locale.ROOT);
             accounts = accounts.stream().filter(account -> slug.equals(account.get("slug"))).toList();
         }
         if (accounts.isEmpty()) throw ApiError.unauthorized();
@@ -416,6 +494,13 @@ class AuthService {
                 "invited_at", role.equals("OWNER") ? null : Instant.now());
     }
 
+    void acceptTerms(AccountRef workspace, UUID userId, String version) {
+        store.update("""
+                insert into terms_acceptances (tenant,tenant_owner,user_id,version) values (?,?,?,?)
+                on conflict (tenant,user_id,version) do nothing
+                """, workspace.id(), workspace.owner(), userId, version);
+    }
+
     private Map<String, Object> profile(UUID userId) {
         return store.require("""
                 select id,full_name,email,email_verified_at,display_name,legal_name,trade_name,person_type,
@@ -455,6 +540,9 @@ class AuthService {
 
     private Integer credentialVersion(UUID userId) {
         return store.scalar("select session_version from users where id=? for share", Integer.class, userId);
+    }
+
+    record GoogleSignup(String signupToken, String email, String name) {
     }
 
     record LoginResult(Session session, String selectionToken, List<Map<String, Object>> accounts) {

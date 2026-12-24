@@ -11,7 +11,8 @@ public final class IdentityRequests {
 
     public record WorkspaceInput(@NotBlank @Size(max = 160) String legalName, @Size(max = 160) String tradeName,
                                DocumentType documentType, @Size(max = 32) String documentNumber,
-                               @Pattern(regexp = "BRL") String currency, @Size(max = 64) String timezone) {
+                               @Pattern(regexp = "BRL") String currency, @Size(max = 64) String timezone,
+                               @Valid WorkspacePatch profile) {
     }
 
     public record WorkspacePatch(@Size(max = 160) String legalName, @Size(max = 160) String tradeName,
@@ -27,7 +28,9 @@ public final class IdentityRequests {
                                @Size(max = 24) String streetNumber, @Size(max = 120) String neighborhood,
                                @Size(max = 160) String addressComplement,
                                @Size(max = 32) String stateRegistration, @Size(max = 32) String municipalRegistration,
-                               @Size(max = 16) String cnae) {
+                               @Size(max = 16) String cnae,
+                               @Pattern(regexp = "|SIMPLES_NACIONAL|SIMPLES_EXCESS|REGULAR|MEI") String taxRegime,
+                               @Pattern(regexp = "|[1-5][0-9]{6}", message = "Informe o código IBGE com sete dígitos.") String cityCode) {
     }
 
     public record ProfilePatch(@Size(max = 160) String displayName, @Size(max = 160) String legalName,
@@ -40,15 +43,28 @@ public final class IdentityRequests {
                                @Size(max = 160) String addressComplement) {
     }
 
+    /** Publication date of the accepted text. */
+    static final String TERMS_VERSION = "20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])";
+
     public record Register(@NotBlank @Size(max = 160) String fullName,
                            @NotBlank @Email @Size(max = 254) String email,
                            @NotBlank @Size(min = 10, max = 72) String password,
-                           @NotNull @Valid WorkspaceInput workspace) {
+                           @NotNull @Valid WorkspaceInput workspace,
+                           @NotNull @Pattern(regexp = TERMS_VERSION, message = "Aceite os termos de uso para continuar.") String termsVersion) {
     }
 
     public record Login(@Size(max = 96) String accountSlug,
                         @NotBlank @Email @Size(max = 254) String email,
                         @NotBlank @Size(max = 72) String password) {
+    }
+
+    public record Google(@NotBlank @Size(max = 2048) String code, @NotBlank @Size(max = 128) String codeVerifier,
+                         @NotBlank @Size(max = 128) String nonce) {
+    }
+
+    public record GoogleRegister(@NotBlank @Size(max = 4096) String signupToken, @NotBlank @Size(max = 160) String fullName,
+                                 @NotNull @Valid WorkspaceInput workspace,
+                                 @NotNull @Pattern(regexp = TERMS_VERSION, message = "Aceite os termos de uso para continuar.") String termsVersion) {
     }
 
     public record SelectAccount(@NotBlank @Size(max = 96) String selectionToken, @NotNull UUID accountId) {
@@ -77,7 +93,8 @@ public final class IdentityRequests {
     }
 
     public record Accept(@NotBlank @Size(max = 96) String accountSlug, @NotBlank @Size(max = 96) String token,
-                         @Size(max = 160) String fullName, @NotBlank @Size(min = 10, max = 72) String password) {
+                         @Size(max = 160) String fullName, @NotBlank @Size(min = 10, max = 72) String password,
+                         @NotNull @Pattern(regexp = TERMS_VERSION, message = "Aceite os termos de uso para continuar.") String termsVersion) {
     }
 
     public record MembershipPatch(@Pattern(regexp = "ADMIN|FINANCE|SALES|VIEWER") String role,

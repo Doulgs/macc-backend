@@ -57,6 +57,28 @@ public class BillingService {
         }
     }
 
+    /** Decided by the platform operator, whose scope the caller restores. An account back to billing gets a new trial. */
+    public void setExempt(UUID tenant, UUID owner, boolean exempt) {
+        if (!exempt && !scope.billingEnabled()) throw ApiError.conflict("A cobrança não está ativa.");
+        if (!exempt && !HOURTECH.equals(owner)) throw ApiError.conflict("Contas de marcas parceiras não têm cobrança pelo sistema.");
+        scope.bind(tenant, owner, null);
+        var subscription = store.require("select * from subscriptions where tenant=? for update", tenant);
+        if (exempt == "EXEMPT".equals(subscription.get("status"))) return;
+        if (exempt) {
+            if (LIVE.contains(subscription.get("status")))
+                throw ApiError.conflict("A conta tem uma assinatura na Stripe. Cancele a assinatura antes de isentar.");
+            String openSession = (String) subscription.get("checkoutSessionId");
+            if (openSession != null && scope.billingEnabled() && !closeCheckout(openSession))
+                throw ApiError.conflict("A conta acabou de pagar uma assinatura. Cancele a assinatura antes de isentar.");
+            store.update("update subscriptions set status='EXEMPT',checkout_session_id=null,updated_at=now() where tenant=?", tenant);
+        } else {
+            store.update("""
+                    update subscriptions set status='TRIALING',plan_code=?,trial_ends_at=now()+make_interval(days => ?),
+                        trial_notice=null,updated_at=now() where tenant=?
+                    """, TRIAL_PLAN, trialDays, tenant);
+        }
+    }
+
     @Transactional(readOnly = true)
     BillingController.Overview overview() {
         return overview(admin());

@@ -32,7 +32,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2
+        size: 4
   lifecycle:
     timeout-per-shutdown-phase: 20s
 server:
@@ -76,6 +76,30 @@ almach:
     stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     stripe-url: ${STRIPE_API_URL:https://api.stripe.com}
     trial-days: ${BILLING_TRIAL_DAYS:7}
+  # Centrifugo. Empty values turn realtime off, and the screens ask for news from time to time.
+  realtime:
+    api-url: ${REALTIME_API_URL:}
+    api-key: ${REALTIME_API_KEY:}
+    token-secret: ${REALTIME_TOKEN_SECRET:}
+    # Address for the browser. A path means the same domain of the application.
+    public-url: ${REALTIME_PUBLIC_URL:/connection/websocket}
+  # Encrypts credentials of outside services: 32 bytes in Base64.
+  secrets-key: ${ALMACH_SECRETS_KEY:}
+  # WhatsApp Business through the Meta app of the platform. Empty values turn messaging channels off.
+  meta:
+    app-id: ${META_APP_ID:}
+    app-secret: ${META_APP_SECRET:}
+    signup-configuration-id: ${META_SIGNUP_CONFIGURATION_ID:}
+    verify-token: ${META_VERIFY_TOKEN:}
+    api-version: ${META_API_VERSION:v27.0}
+    api-url: ${META_API_URL:https://graph.facebook.com}
+  # Sign-in with Google. Without both values, the option is hidden.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    authorization-url: ${GOOGLE_AUTHORIZATION_URL:https://accounts.google.com/o/oauth2/v2/auth}
+    token-url: ${GOOGLE_TOKEN_URL:https://oauth2.googleapis.com/token}
+    keys-url: ${GOOGLE_KEYS_URL:https://www.googleapis.com/oauth2/v3/certs}
   # S3-compatible object storage (Backblaze B2). Empty values disable uploads.
   storage:
     endpoint: ${STORAGE_ENDPOINT:}
@@ -127,6 +151,14 @@ almach:
   public-hosts: ${DEBUG_PUBLIC_HOSTS:localhost,127.0.0.1,almach.local}
   bff-secret: ${DEBUG_BACKEND_BFF_SECRET:}
   mail-key: ${DEBUG_MAIL_KEY:}
+  # Matches docker/centrifugo.json, local use only.
+  realtime:
+    api-url: http://127.0.0.1:${DEBUG_REALTIME_API_PORT:18000}/api
+    api-key: ${DEBUG_REALTIME_API_KEY:almach-debug-realtime-api}
+    token-secret: ${DEBUG_REALTIME_TOKEN_SECRET:almach-debug-realtime-token-secret-32}
+    public-url: ws://localhost:${DEBUG_REALTIME_PORT:18080}/connection/websocket
+  # Local use only: production requires its own key.
+  secrets-key: ${ALMACH_SECRETS_KEY:bG9jYWwtZGVidWctb25seS1rZXktMDAwMDAwMDAwMDE=}
   dev-mode: true
   require-email-verification: false
   mail-from: hourtech@example.test

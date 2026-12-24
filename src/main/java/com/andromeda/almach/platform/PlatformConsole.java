@@ -1,5 +1,6 @@
 package com.andromeda.almach.platform;
 
+import com.andromeda.almach.billing.BillingService;
 import com.andromeda.almach.shared.ApiError;
 import com.andromeda.almach.shared.Audit;
 import com.andromeda.almach.shared.SqlStore;
@@ -76,6 +77,11 @@ class PlatformController {
         return console.changeAccount(grant, id, input.status);
     }
 
+    @PutMapping("/accounts/{id}/billing")
+    Object changeBilling(@RequestHeader(value = GRANT, required = false) String grant, @PathVariable UUID id, @Valid @RequestBody BillingInput input) {
+        return console.changeBilling(grant, id, input.exempt);
+    }
+
     @GetMapping("/accounts/{id}/features")
     Object features(@RequestHeader(value = GRANT, required = false) String grant, @PathVariable UUID id) {
         return console.features(grant, id);
@@ -102,6 +108,9 @@ class PlatformController {
     record AccountInput(@NotNull @Pattern(regexp = "ACTIVE|SUSPENDED") String status) {
     }
 
+    record BillingInput(@NotNull Boolean exempt) {
+    }
+
     record FeatureInput(@NotNull Boolean enabled, @Min(1) @Max(10000) Integer workspaceLimit,
                         @Min(1) @Max(100000) Integer seatLimit) {
     }
@@ -116,8 +125,10 @@ class PlatformConsole {
     private final PlatformAccess access;
     private final SqlStore store;
     private final Audit audit;
+    private final BillingService billing;
 
-    PlatformConsole(PlatformAccess access, SqlStore store, Audit audit) {
+    PlatformConsole(PlatformAccess access, SqlStore store, Audit audit, BillingService billing) {
+        this.billing = billing;
         this.access = access;
         this.store = store;
         this.audit = audit;
@@ -263,6 +274,16 @@ class PlatformConsole {
         }
         audit.record(actor, state, "account", id);
         return result;
+    }
+
+    Object changeBilling(String grant, UUID id, boolean exempt) {
+        var actor = access.require(grant);
+        var account = store.require("select tenant_owner from accounts where id=? and plan_code<>'PLATFORM' and status<>'CLOSED'", id);
+        billing.setExempt(id, (UUID) account.get("tenantOwner"), exempt);
+        store.row("select set_config('app.tenant_id',?,true),set_config('app.tenant_owner_id',?,true)",
+                actor.tenant().toString(), actor.owner().toString());
+        audit.record(actor, exempt ? "EXEMPT_BILLING" : "RESUME_BILLING", "account", id);
+        return store.require("select status as subscription_status,trial_ends_at from subscriptions where tenant=?", id);
     }
 
     Object features(String grant, UUID id) {

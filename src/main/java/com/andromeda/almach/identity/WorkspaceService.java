@@ -11,6 +11,14 @@ import java.util.UUID;
 
 @Service
 class WorkspaceService {
+    /** First digits of the IBGE city codes of each state. */
+    private static final Map<String, String> STATE_CODES = Map.ofEntries(
+            Map.entry("RO", "11"), Map.entry("AC", "12"), Map.entry("AM", "13"), Map.entry("RR", "14"), Map.entry("PA", "15"),
+            Map.entry("AP", "16"), Map.entry("TO", "17"), Map.entry("MA", "21"), Map.entry("PI", "22"), Map.entry("CE", "23"),
+            Map.entry("RN", "24"), Map.entry("PB", "25"), Map.entry("PE", "26"), Map.entry("AL", "27"), Map.entry("SE", "28"),
+            Map.entry("BA", "29"), Map.entry("MG", "31"), Map.entry("ES", "32"), Map.entry("RJ", "33"), Map.entry("SP", "35"),
+            Map.entry("PR", "41"), Map.entry("SC", "42"), Map.entry("RS", "43"), Map.entry("MS", "50"), Map.entry("MT", "51"),
+            Map.entry("GO", "52"), Map.entry("DF", "53"));
     private final Scope scope;
     private final SqlStore store;
     private final Audit audit;
@@ -73,7 +81,7 @@ class WorkspaceService {
                 select id,legal_name,trade_name,person_type,document_type,document as document_number,
                        description,email,phone_number,phone_country_code,website,country,state,city,postal_code,
                        street,street_number,neighborhood,address_complement,state_registration,municipal_registration,
-                       cnae,currency,timezone,decimal_places,is_primary,status
+                       cnae,tax_regime,city_code,currency,timezone,decimal_places,is_primary,status
                 from workspaces where tenant=? and tenant_owner=? and id=? and status='ACTIVE'
                 """, context.tenant(), context.owner(), id);
     }
@@ -83,8 +91,16 @@ class WorkspaceService {
         var account = scope.account();
         if (!scope.accountAdmin(account)) throw ApiError.forbidden();
         var context = scope.workspace(account, id, "workspaces.read", null);
+        apply(context, id, patch);
+        audit.record(context, "UPDATE", "WORKSPACE", id);
+        var result = detail(context, id);
+        result.put("role", context.workspaceRole());
+        return result;
+    }
+
+    private void apply(Scope.Context context, UUID id, IdentityRequests.WorkspacePatch patch) {
         if (patch.legalName() != null && patch.legalName().isBlank())
-            throw ApiError.bad("Nome do workspace obrigatório.");
+            throw ApiError.bad("Informe a razão social da empresa.");
         boolean updateDocument = patch.documentType() != null || patch.documentNumber() != null;
         String documentNumber = updateDocument ? document(patch.documentType(), patch.documentNumber()) : null;
         store.require("""
@@ -108,6 +124,7 @@ class WorkspaceService {
                     state_registration=nullif(btrim(coalesce(?,state_registration)),''),
                     municipal_registration=nullif(btrim(coalesce(?,municipal_registration)),''),
                     cnae=nullif(btrim(coalesce(?,cnae)),''),
+                    tax_regime=nullif(coalesce(?,tax_regime),''),city_code=nullif(coalesce(?,city_code),''),
                     timezone=coalesce(?,timezone),decimal_places=coalesce(?,decimal_places),updated_at=now()
                 where tenant=? and tenant_owner=? and id=? and status='ACTIVE' returning id
                 """, clean(patch.legalName()), patch.tradeName(),
@@ -115,12 +132,21 @@ class WorkspaceService {
                 updateDocument, documentNumber, patch.personType(), patch.description(), patch.email(),
                 patch.phoneNumber(), patch.phoneCountryCode(), patch.website(), patch.country(), patch.state(), patch.city(),
                 patch.postalCode(), patch.street(), patch.streetNumber(), patch.neighborhood(), patch.addressComplement(),
-                patch.stateRegistration(), patch.municipalRegistration(), patch.cnae(),
+                patch.stateRegistration(), patch.municipalRegistration(), cnae(patch.cnae()),
+                patch.taxRegime(), patch.cityCode(),
                 patch.timezone() == null ? null : zone(patch.timezone()), patch.decimalPlaces(), context.tenant(), context.owner(), id);
-        audit.record(context, "UPDATE", "WORKSPACE", id);
-        var result = detail(context, id);
-        result.put("role", context.workspaceRole());
-        return result;
+        var saved = store.require("select state,city_code from workspaces where tenant=? and id=?", context.tenant(), id);
+        String cityCode = (String) saved.get("cityCode");
+        if (cityCode != null && !cityCode.startsWith(STATE_CODES.getOrDefault(String.valueOf(saved.get("state")), "-")))
+            throw ApiError.invalid("O código IBGE do município não pertence ao estado informado.");
+    }
+
+    /** Class of the CNAE, stored as the seven digits that invoices use. */
+    private static String cnae(String value) {
+        if (value == null || value.isBlank()) return value;
+        String digits = value.replaceAll("[\\s./-]", "");
+        if (!digits.matches("[0-9]{7}")) throw ApiError.invalid("Informe o CNAE com sete dígitos.");
+        return digits;
     }
 
     @Transactional
@@ -131,7 +157,7 @@ class WorkspaceService {
         scope.workspace(context, id, "workspaces.read", null);
         var workspace = store.require("select is_primary from workspaces where tenant=? and id=? for update", context.tenant(), id);
         if (Boolean.TRUE.equals(workspace.get("isPrimary"))) {
-            throw ApiError.conflict("O workspace principal não pode ser excluído.");
+            throw ApiError.conflict("A empresa principal não pode ser excluída.");
         }
         try {
             store.update("delete from customers where tenant=? and workspace_id=? and is_default_consumer", context.tenant(), id);
@@ -139,7 +165,7 @@ class WorkspaceService {
             store.update("delete from workspace_members where tenant=? and workspace_id=?", context.tenant(), id);
             store.update("delete from workspaces where tenant=? and id=?", context.tenant(), id);
         } catch (org.springframework.dao.DataIntegrityViolationException error) {
-            throw ApiError.conflict("O workspace possui registros vinculados.");
+            throw ApiError.conflict("A empresa possui registros vinculados.");
         }
         audit.record(context, "DELETE", "WORKSPACE", id);
     }
@@ -150,6 +176,7 @@ class WorkspaceService {
                 "document", document(input.documentType(), input.documentNumber()), "currency", "BRL",
                 "timezone", zone(input.timezone()), "is_primary", primary);
         UUID id = (UUID) workspace.get("id");
+        if (input.profile() != null) apply(new Scope.Context(tenant, owner, userId, id, "OWNER", "OWNER"), id, input.profile());
         store.insert("workspace_members", tenant, owner, id, "user_id", userId, "workspace_role", "OWNER");
         scope.bind(tenant, owner, id);
         var consumer = store.insert("customers", tenant, owner, id, "name", "Consumidor",

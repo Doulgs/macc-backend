@@ -1,7 +1,19 @@
 {$PUBLIC_DOMAIN} {
 	encode zstd gzip
-	request_body {
+	# Files sent in conversations and the batches of messages reported by Meta are larger than the other requests.
+	@large path /api/bff/conversations/*/attachments /api/webhooks/meta
+	@regular not path /api/bff/conversations/*/attachments /api/webhooks/meta
+	request_body @large {
+		max_size 10MB
+	}
+	request_body @regular {
 		max_size 2MB
 	}
-	reverse_proxy web:3000
+	# Only the browser connection is public. The publishing API of Centrifugo stays inside the network.
+	handle /connection/websocket {
+		reverse_proxy realtime:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
 }

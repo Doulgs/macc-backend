@@ -1,11 +1,18 @@
 package com.andromeda.almach;
 
+import com.andromeda.almach.billing.BillingService;
+import com.andromeda.almach.shared.ApiError;
+import com.andromeda.almach.shared.Identifiers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -16,11 +23,14 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BillingIntegrationTest extends ApiTestSupport {
     private static final String WEBHOOK_SECRET = "whsec_integration_test";
@@ -28,6 +38,13 @@ class BillingIntegrationTest extends ApiTestSupport {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     @Autowired
     private Environment environment;
+    @Autowired
+    private BillingService billing;
+    @Autowired
+    private PlatformTransactionManager transactions;
+    @Autowired
+    @Qualifier("trialNotices")
+    private Object notices;
 
     @DynamicPropertySource
     static void stripe(DynamicPropertyRegistry registry) {
@@ -169,6 +186,62 @@ class BillingIntegrationTest extends ApiTestSupport {
         assertThat(owner.post("/billing/plan", Map.of("planCode", "ENTERPRISE")).expect(200).text("planCode")).isEqualTo("ENTERPRISE");
         owner.post("/workspaces", Map.of("legalName", "Fourth")).expect(201);
         assertThat(owner.post("/billing/portal", null).expect(200).text("url")).startsWith("https://");
+    }
+
+    @Test
+    void shouldWarnTheOwnerOnceBeforeAndOnceAfterTheTrialEnds() throws Exception {
+        var owner = register();
+        var unverified = register();
+        execute("update users set email_verified_at=now() where email=?", owner.email);
+        for (var actor : List.of(owner, unverified)) {
+            execute("update subscriptions set trial_ends_at=now()+interval '1 day' where replace(tenant::text,'-','')=lower(?)", actor.account);
+        }
+
+        for (int run = 0; run < 2; run++) ReflectionTestUtils.invokeMethod(notices, "run");
+        assertThat(messages(owner)).isEqualTo(1);
+        endTrial(owner);
+        for (int run = 0; run < 2; run++) ReflectionTestUtils.invokeMethod(notices, "run");
+
+        assertThat(messages(owner)).isEqualTo(2);
+        assertThat(messages(unverified)).isZero();
+    }
+
+    @Test
+    void shouldExemptAnAccountAndGiveATrialWhenBillingReturns() throws Exception {
+        var owner = register();
+        endTrial(owner);
+        setExempt(owner, true);
+        assertThat(owner.get("/billing").text("status")).isEqualTo("EXEMPT");
+        owner.post("/customers", Map.of("name", "Customer")).expect(201);
+
+        setExempt(owner, false);
+        assertThat(owner.get("/billing").text("status")).isEqualTo("TRIALING");
+        subscribe(owner, "ESSENTIAL");
+        assertThatThrownBy(() -> setExempt(owner, true)).isInstanceOf(ApiError.class);
+        assertThat(owner.get("/billing").text("status")).isEqualTo("ACTIVE");
+    }
+
+    private void setExempt(Actor owner, boolean exempt) {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> billing.setExempt(Identifiers.parse(owner.account),
+                UUID.fromString("019aa000-0000-7000-8000-000000000001"), exempt));
+    }
+
+    private static void execute(String sql, String value) throws Exception {
+        try (var connection = superuser(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, value);
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    private static long messages(Actor owner) throws Exception {
+        try (var connection = superuser(); var statement = connection.prepareStatement("""
+                select count(*) from outbox_events where aggregate_type='SUBSCRIPTION' and replace(tenant::text,'-','')=lower(?)
+                """)) {
+            statement.setString(1, owner.account);
+            var rows = statement.executeQuery();
+            rows.next();
+            return rows.getLong(1);
+        }
     }
 
     private String checkout(Actor owner, String plan) {

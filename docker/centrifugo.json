@@ -2,13 +2,26 @@
   "client": {
     "allowed_origins": ["http://localhost:3000", "http://127.0.0.1:3000"]
   },
-  "engine": {
-    "type": "redis",
-    "redis": {
-      "address": "redis://redis:6379"
-    }
+  "channel": {
+    "namespaces": [
+      {
+        "name": "messages",
+        "history_size": 300,
+        "history_ttl": "10m",
+        "force_recovery": true
+      },
+      {
+        "name": "sales",
+        "history_size": 300,
+        "history_ttl": "10m",
+        "force_recovery": true
+      }
+    ]
   },
   "health": {
     "enabled": true
+  },
+  "usage_stats": {
+    "disabled": true
   }
 }
