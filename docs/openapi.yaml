@@ -513,6 +513,11 @@ paths:
       - sales-controller
       operationId: create_1
       parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
       - name: X-Workspace-Id
         in: header
         description: "Workspace da operação. A API valida o vínculo ativo; sem o cabeç\
@@ -3677,8 +3682,212 @@ paths:
       responses:
         "200": {description: 'Resultado com contagens created, updated, skipped e items[{index,id,action}]', content: {application/json: {schema: {type: object}}}}
         "422": {description: Item inválido}
+  /api/v1/billing:
+    get:
+      tags:
+      - billing-controller
+      operationId: billingOverview
+      summary: Consulta assinatura, uso e planos
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingOverview"
+        "403":
+          description: Restrito a administradores da conta
+      security:
+      - bearerAuth: []
+  /api/v1/billing/checkout:
+    post:
+      tags:
+      - billing-controller
+      operationId: billingCheckout
+      summary: Abre o pagamento de um plano
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingPlanInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingRedirect"
+        "403":
+          description: Restrito a administradores da conta
+        "409":
+          description: Já existe assinatura ou o uso excede o plano
+        "502":
+          description: Provedor de pagamento indisponível
+      security:
+      - bearerAuth: []
+  /api/v1/billing/portal:
+    post:
+      tags:
+      - billing-controller
+      operationId: billingPortal
+      summary: Abre o portal de cartão, faturas e cancelamento
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingRedirect"
+        "403":
+          description: Restrito a administradores da conta
+        "409":
+          description: Conta sem assinatura
+        "502":
+          description: Provedor de pagamento indisponível
+      security:
+      - bearerAuth: []
+  /api/v1/billing/plan:
+    post:
+      tags:
+      - billing-controller
+      operationId: billingChangePlan
+      summary: Troca o plano e cobra a diferença proporcional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingPlanInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingOverview"
+        "403":
+          description: Restrito a administradores da conta
+        "409":
+          description: Assinatura irregular, plano atual ou uso acima do plano
+        "502":
+          description: Provedor de pagamento indisponível
+        "422":
+          description: Pagamento recusado
+      security:
+      - bearerAuth: []
+  /api/v1/billing/refresh:
+    post:
+      tags:
+      - billing-controller
+      operationId: billingRefresh
+      summary: Atualiza a assinatura com o estado do provedor
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingOverview"
+        "403":
+          description: Restrito a administradores da conta
+        "409":
+          description: Conta sem cobrança pelo sistema
+        "502":
+          description: Provedor de pagamento indisponível
+      security:
+      - bearerAuth: []
+  /api/v1/billing/webhook:
+    post:
+      tags:
+      - billing-controller
+      operationId: billingWebhook
+      summary: Recebe eventos da Stripe, autenticados pela assinatura do corpo
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+        required: true
+      responses:
+        "204":
+          description: Evento processado ou ignorado
+        "400":
+          description: Assinatura inválida
 components:
   schemas:
+    BillingPlanInput:
+      type: object
+      required: [planCode]
+      properties:
+        planCode:
+          type: string
+          pattern: "[A-Z][A-Z_]{1,31}"
+    BillingRedirect:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+    BillingPlan:
+      type: object
+      required: [code, name, monthlyPrice, maxWorkspaces, maxSeats, features]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        monthlyPrice:
+          type: string
+          description: Valor mensal em BRL
+        maxWorkspaces:
+          type: integer
+        maxSeats:
+          type: integer
+        features:
+          type: array
+          items:
+            type: string
+    SubscriptionStatus:
+      type: string
+      enum: [EXEMPT, TRIALING, ACTIVE, PAST_DUE, CANCELED]
+    BillingOverview:
+      type: object
+      required: [enabled, status, readOnly, planCode, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd, portalAvailable, workspaces, seats, plans]
+      properties:
+        enabled:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        readOnly:
+          type: boolean
+        planCode:
+          type: [string, "null"]
+        trialEndsAt:
+          type: [string, "null"]
+          format: date-time
+        currentPeriodEnd:
+          type: [string, "null"]
+          format: date-time
+        cancelAtPeriodEnd:
+          type: boolean
+        portalAvailable:
+          type: boolean
+        workspaces:
+          type: integer
+        seats:
+          type: integer
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPlan"
     CustomerRegistration:
       type: object
       required: [profile, addresses]

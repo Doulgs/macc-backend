@@ -82,16 +82,17 @@ public class Suppliers {
     /** Finds a supplier by CPF/CNPJ digits, or null. */
     Map<String, Object> byDocument(Scope.Context context, String document) {
         return store.row("select * from suppliers where tenant=? and workspace_id=? and document_number=?",
-                context.tenant(), context.workspaceId(), digits(document));
+                context.tenant(), context.workspaceId(), document(document));
     }
 
     private static List<Object> values(SupplierInput input) {
         if (CatalogFiscal.blank(input.name())) throw ApiError.invalid("Informe o nome do fornecedor.");
-        String document = digits(input.documentNumber());
+        String document = document(input.documentNumber());
         String type = CatalogFiscal.blank(input.documentType()) ? null : input.documentType();
         if (document != null) {
             if (type == null) type = document.length() == 14 ? "CNPJ" : document.length() == 11 ? "CPF" : null;
-            if (!("CNPJ".equals(type) && document.length() == 14 || "CPF".equals(type) && document.length() == 11)) {
+            if (!("CNPJ".equals(type) && document.matches("[0-9A-Z]{12}[0-9]{2}")
+                    || "CPF".equals(type) && document.matches("[0-9]{11}"))) {
                 throw ApiError.invalid("Documento do fornecedor inválido.");
             }
         }
@@ -101,6 +102,13 @@ public class Suppliers {
                 text(input.stateRegistration()), text(input.email()), text(input.phone()), text(input.zipCode()),
                 text(input.street()), text(input.number()), text(input.complement()), text(input.neighborhood()),
                 text(input.city()), state == null ? null : state.toUpperCase(java.util.Locale.ROOT), text(input.notes())));
+    }
+
+    /** CPF/CNPJ without punctuation. The first 12 characters of a CNPJ may be letters since July 2026. */
+    private static String document(String value) {
+        if (CatalogFiscal.blank(value)) return null;
+        String document = value.replaceAll("[^0-9A-Za-z]", "").toUpperCase(java.util.Locale.ROOT);
+        return document.isEmpty() ? null : document;
     }
 
     static String digits(String value) {

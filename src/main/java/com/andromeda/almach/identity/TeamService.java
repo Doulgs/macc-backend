@@ -51,6 +51,7 @@ class TeamService {
     @Transactional
     Map<String, Object> update(UUID id, IdentityRequests.MembershipPatch input) {
         var context = scope.workspace("users.manage", null);
+        store.require("select id from accounts where id=? for update", context.tenant());
         var target = store.require("""
                 select m.user_id,m.workspace_role,au.membership_role from workspace_members m join accounts_users au on au.user_id=m.user_id
                 where m.tenant=? and m.workspace_id=? and m.id=? for update of m
@@ -58,6 +59,7 @@ class TeamService {
         if (context.userId().equals(target.get("userId")) || "OWNER".equals(target.get("membershipRole")) || "OWNER".equals(target.get("workspaceRole"))) {
             throw ApiError.forbidden();
         }
+        if ("ACTIVE".equals(input.status())) verifySeat(context, (UUID) target.get("userId"));
         store.update("""
                 update workspace_members set workspace_role=coalesce(?,workspace_role),status=coalesce(?,status),updated_at=now()
                 where tenant=? and workspace_id=? and id=?
@@ -116,15 +118,16 @@ class TeamService {
                 where m.tenant=? and u.normalized_email=?
                 """, workspace.id(), email);
         UUID workspaceId = (UUID) invitation.get("workspaceId");
+        var seatContext = new Scope.Context(workspace.id(), workspace.owner(), null, workspaceId, null, null);
         if (user == null) {
-            var context = new Scope.Context(workspace.id(), workspace.owner(), null, workspaceId, null, null);
-            workspaces.verifyLimit(context, "MULTI_WORKSPACE", "maxSeats",
-                    "select count(*) from accounts_users where tenant=? and status='ACTIVE'");
+            verifySeat(seatContext, null);
             user = auth.identifyOrCreate(input.fullName(), email, input.password(), true);
             auth.linkAccount(workspace, (UUID) user.get("id"), "MEMBER");
         } else if (!"ACTIVE".equals(user.get("status")) || !"ACTIVE".equals(user.get("membershipStatus"))
                 || !auth.validPassword(input.password(), (UUID) user.get("id"))) {
             throw ApiError.unauthorized();
+        } else {
+            verifySeat(seatContext, (UUID) user.get("id"));
         }
         store.update("""
                 insert into workspace_members (tenant,tenant_owner,workspace_id,user_id,workspace_role) values (?,?,?,?,?)
@@ -137,5 +140,17 @@ class TeamService {
         audit.record(new Scope.Context(workspace.id(), workspace.owner(), (UUID) user.get("id"), workspaceId,
                 (String) invitation.get("role"), null), "ACCEPT", "INVITATION", (UUID) invitation.get("id"));
         return auth.issueForInvite(workspace, user, workspaceId);
+    }
+
+    /** A seat is a person with access to at least one workspace. Callers hold the account row lock. */
+    private void verifySeat(Scope.Context context, UUID userId) {
+        if (userId != null && store.row("""
+                select id from workspace_members where tenant=? and user_id=? and status='ACTIVE' limit 1
+                """, context.tenant(), userId) != null) return;
+        workspaces.verifyLimit(context, "MULTI_WORKSPACE", "maxSeats", """
+                select count(distinct m.user_id) from workspace_members m
+                join accounts_users a on a.tenant=m.tenant and a.user_id=m.user_id and a.status='ACTIVE'
+                where m.tenant=? and m.status='ACTIVE'
+                """);
     }
 }

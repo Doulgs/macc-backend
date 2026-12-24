@@ -239,8 +239,10 @@ class PlatformConsole {
     Object accounts(String grant) {
         access.require(grant);
         return store.rows("""
-                select a.id,a.name,a.slug,a.status,a.plan_code,w.name as brand
-                from accounts a join whitelabels w on w.id=a.tenant_owner where a.plan_code<>'PLATFORM'
+                select a.id,a.name,a.slug,a.status,coalesce(s.plan_code,a.plan_code) as plan_code,
+                    s.status as subscription_status,s.trial_ends_at,w.name as brand
+                from accounts a join whitelabels w on w.id=a.tenant_owner
+                left join subscriptions s on s.tenant=a.id where a.plan_code<>'PLATFORM'
                 order by a.name,a.id limit 500
                 """);
     }

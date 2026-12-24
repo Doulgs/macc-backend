@@ -9,4 +9,4 @@ if [ -z "${JWT_PUBLIC_KEY:-}" ]; then
 fi
 export JWT_PRIVATE_KEY JWT_PUBLIC_KEY
 
-exec su-exec almach java -jar /app/app.jar
+exec su-exec almach java -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -jar /app/app.jar

@@ -95,7 +95,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/select-account",
                             "/api/v1/auth/refresh", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                             "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification",
-                            "/api/v1/invitations/accept").permitAll();
+                            "/api/v1/invitations/accept", "/api/v1/billing/webhook").permitAll();
                     auth.requestMatchers("/api/v1/**").authenticated().anyRequest().denyAll();
                 })
                 .exceptionHandling(errors -> errors

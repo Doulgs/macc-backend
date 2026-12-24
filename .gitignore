@@ -3,6 +3,7 @@ build/
 .env
 *.log
 .idea/
+.DS_Store
 
 .secrets/
 .backups/

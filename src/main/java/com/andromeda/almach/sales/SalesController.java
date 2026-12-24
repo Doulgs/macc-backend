@@ -158,8 +158,9 @@ class SalesController {
 
     @PostMapping("/sales")
     @ResponseStatus(HttpStatus.CREATED)
-    Object create(@Valid @RequestBody Sale input) {
-        return sales.sale(null, input);
+    Object create(@Valid @RequestBody Sale input,
+                  @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return sales.createSale(input, key);
     }
 
     @PatchMapping("/sales/{id}")

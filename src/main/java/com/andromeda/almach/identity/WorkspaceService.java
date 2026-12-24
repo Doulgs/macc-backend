@@ -167,11 +167,16 @@ class WorkspaceService {
         return workspace;
     }
 
+    /** A limit set in the platform console prevails over the one of the plan. */
     void verifyLimit(Scope.Context context, String feature, String key, String countSql) {
         var limit = store.row("""
-                select limits_json ->> ? as cap from account_features a join almach_feature_catalog() f on f.id=a.feature_id
-                where a.tenant=? and f.feature_key=?
-                """, key, context.tenant(), feature);
+                select coalesce(
+                    (select limits_json ->> ? from account_features a join almach_feature_catalog() f on f.id=a.feature_id
+                     where a.tenant=? and f.feature_key=?),
+                    (select case ? when 'maxSeats' then p.max_seats else p.max_workspaces end::text
+                     from subscriptions s join plans p on p.code=s.plan_code
+                     where s.tenant=? and s.status<>'EXEMPT' and ?)) as cap
+                """, key, context.tenant(), feature, key, context.tenant(), scope.billingEnabled());
         if (limit == null || limit.get("cap") == null) return;
         long max;
         try {

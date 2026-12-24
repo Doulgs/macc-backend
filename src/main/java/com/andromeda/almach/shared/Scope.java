@@ -2,11 +2,13 @@ package com.andromeda.almach.shared;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
 import java.util.*;
 
 @Component
@@ -25,12 +27,16 @@ public class Scope {
     private final TrustedBrand brand;
     private final HttpServletRequest request;
     private final boolean requireVerification;
+    private final boolean billingEnabled;
+
     public Scope(SqlStore store, TrustedBrand brand, HttpServletRequest request,
-                 @Value("${almach.require-email-verification}") boolean requireVerification) {
+                 @Value("${almach.require-email-verification}") boolean requireVerification,
+                 @Value("${almach.billing.stripe-key}") String stripeKey) {
         this.store = store;
         this.brand = brand;
         this.request = request;
         this.requireVerification = requireVerification;
+        this.billingEnabled = !stripeKey.isBlank();
     }
 
     public static UUID uuid(String value) {
@@ -86,6 +92,12 @@ public class Scope {
         if (membership == null) throw ApiError.unauthorized();
         authenticateUser(user);
         request.setAttribute("almach.emailVerified", membership.get("emailVerifiedAt") != null);
+        boolean readOnly = subscription(tenant).readOnly();
+        request.setAttribute("almach.readOnly", readOnly);
+        if (readOnly && !allowedWhenReadOnly()) {
+            throw new ApiError(HttpStatus.PAYMENT_REQUIRED, "SUBSCRIPTION_REQUIRED",
+                    "A conta está em modo somente leitura. Assine um plano ou regularize o pagamento para continuar.");
+        }
         return new Context(tenant, owner, user, null, null, (String) membership.get("membershipRole"));
     }
 
@@ -119,11 +131,40 @@ public class Scope {
                 """, account.tenant(), account.userId());
     }
 
+    public boolean billingEnabled() {
+        return billingEnabled;
+    }
+
+    /** Payment state of the account. Without billing configured, no account is restricted. */
+    public Subscription subscription(UUID tenant) {
+        var row = store.row("""
+                select status,trial_ends_at,status in ('EXEMPT','ACTIVE') or (status='TRIALING' and trial_ends_at>now()) as paid
+                from subscriptions where tenant=?
+                """, tenant);
+        if (!billingEnabled) return new Subscription("EXEMPT", null, false);
+        if (row == null) return new Subscription("CANCELED", null, true);
+        return new Subscription((String) row.get("status"), (Instant) row.get("trialEndsAt"), !Boolean.TRUE.equals(row.get("paid")));
+    }
+
+    /** Reading, exporting, paying, and reducing the use of the account stay available without a paid subscription. */
+    private boolean allowedWhenReadOnly() {
+        String method = request.getMethod();
+        String path = request.getRequestURI();
+        return Set.of("GET", "HEAD").contains(method) || path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/billing")
+                || path.equals("/api/v1/exports") || path.startsWith("/api/v1/memberships/")
+                || (method.equals("DELETE") && path.startsWith("/api/v1/workspaces/"));
+    }
+
+    /** Features turned on for the account that are also part of its plan. */
     public Set<String> features(Context context) {
         var rows = store.rows("""
                 select f.feature_key from account_features a join almach_feature_catalog() f on f.id=a.feature_id
-                where a.tenant=? and a.enabled and (a.expires_at is null or a.expires_at>now()) order by f.feature_key
-                """, context.tenant());
+                where a.tenant=? and a.enabled and (a.expires_at is null or a.expires_at>now())
+                  and (not ? or exists (
+                    select 1 from subscriptions s left join plan_features p on p.plan_code=s.plan_code and p.feature_key=f.feature_key
+                    where s.tenant=a.tenant and (s.status='EXEMPT' or p.feature_key is not null)))
+                order by f.feature_key
+                """, context.tenant(), billingEnabled);
         Set<String> result = new LinkedHashSet<>();
         rows.forEach(feature -> result.add((String) feature.get("featureKey")));
         return result;
@@ -138,6 +179,11 @@ public class Scope {
         if (context.workspaceRole() == null) return result;
         String role = context.workspaceRole();
         result.addAll(role.equals("SALES") ? SALES_READ : READ);
+        if (Boolean.TRUE.equals(request.getAttribute("almach.readOnly"))) {
+            if (List.of("OWNER", "ADMIN").contains(role)) result.addAll(Set.of("users.read", "users.manage"));
+            if (List.of("OWNER", "ADMIN", "FINANCE").contains(role)) result.add("reports.export");
+            return result;
+        }
         if (List.of("OWNER", "ADMIN").contains(role)) result.addAll(Set.of("users.invite", "users.read", "users.manage"));
         if (requireVerification && !Boolean.TRUE.equals(request.getAttribute("almach.emailVerified"))) return result;
         switch (role) {
@@ -170,6 +216,9 @@ public class Scope {
 
     public void validateWorkspace(Context context, UUID candidate) {
         if (candidate != null && !candidate.equals(context.workspaceId())) throw ApiError.forbidden();
+    }
+
+    public record Subscription(String status, Instant trialEndsAt, boolean readOnly) {
     }
 
     public record Context(UUID tenant, UUID owner, UUID userId, UUID workspaceId,

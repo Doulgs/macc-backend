@@ -1,6 +1,7 @@
 package com.andromeda.almach.identity;
 
 import com.andromeda.almach.shared.ApiError;
+import com.andromeda.almach.shared.TrustedBrand;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,9 +12,14 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 class AuthRateLimit {
     private final ConcurrentHashMap<String, Counter> attempts = new ConcurrentHashMap<>();
+    private final TrustedBrand brand;
+
+    AuthRateLimit(TrustedBrand brand) {
+        this.brand = brand;
+    }
 
     void take(HttpServletRequest request, String action, String identifier, int limit) {
-        String address = request.getRemoteAddr();
+        String address = brand.clientAddress(request);
         count(action + ":" + address, limit * 25);
         if (identifier != null) count(action + ":" + address + ":" + Tokens.hash(identifier), limit);
     }

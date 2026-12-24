@@ -1,5 +1,6 @@
 package com.andromeda.almach.identity;
 
+import com.andromeda.almach.billing.BillingService;
 import com.andromeda.almach.shared.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,9 +38,10 @@ class AuthService {
     private final EmailOutbox mail;
     private final Audit audit;
     private final String frontend;
+    private final BillingService billing;
     private final String dummyPassword;
     AuthService(SqlStore store, Scope scope, TrustedBrand brand, PasswordEncoder passwords, JwtEncoder jwt,
-                WorkspaceService workspaces, EmailOutbox mail, Audit audit,
+                WorkspaceService workspaces, EmailOutbox mail, Audit audit, BillingService billing,
                 @Value("${almach.frontend-url}") String frontend) {
         this.store = store;
         this.scope = scope;
@@ -49,6 +51,7 @@ class AuthService {
         this.workspaces = workspaces;
         this.mail = mail;
         this.audit = audit;
+        this.billing = billing;
         this.frontend = frontend.replaceAll("/+$", "");
         this.dummyPassword = passwords.encode(Tokens.generate());
     }
@@ -105,6 +108,7 @@ class AuthService {
         scope.bind(tenant, owner, null);
         store.row("select almach_provision_account(?,?,?,?)",
                 tenant, owner, input.workspace().legalName().strip(), slug);
+        billing.start(tenant, owner);
         linkAccount(workspace, (UUID) user.get("id"), "OWNER");
         UUID userId = (UUID) user.get("id");
         var primaryWorkspace = workspaces.create(tenant, owner, userId, input.workspace(), true);
@@ -267,6 +271,7 @@ class AuthService {
         profile.put("membershipRole", account.membershipRole());
         profile.put("permissions", scope.permissions(active));
         profile.put("features", scope.features(account));
+        profile.put("subscription", scope.subscription(account.tenant()));
         return profile;
     }
 

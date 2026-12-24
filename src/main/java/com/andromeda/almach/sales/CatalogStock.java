@@ -139,12 +139,14 @@ public class CatalogStock {
         var context = scope.workspace("catalog.write", "SALES");
         requireEditableEntry(context, productId, entryId);
         var quantity = Money.quantity(input.quantity());
-        return store.require("""
+        var updated = store.require("""
                 update catalog_stock_entries set entry_date=?, initial_quantity=?, remaining_quantity=?, unit_cost=?
                 where tenant=? and workspace_id=? and catalog_item_id=? and id=?
                 returning id,created_at,entry_date,initial_quantity,remaining_quantity,unit_cost
                 """, receiptDate(context, input), quantity, quantity, Money.unit(input.unitCost()),
                 context.tenant(), context.workspaceId(), productId, entryId);
+        audit.record(context, "UPDATE", "CATALOG_STOCK_ENTRY", entryId);
+        return updated;
     }
 
     void deleteEntry(UUID productId, UUID entryId) {
@@ -154,6 +156,7 @@ public class CatalogStock {
                 delete from catalog_stock_entries
                 where tenant=? and workspace_id=? and catalog_item_id=? and id=?
                 """, context.tenant(), context.workspaceId(), productId, entryId);
+        audit.record(context, "DELETE", "CATALOG_STOCK_ENTRY", entryId);
     }
 
     private void requireEditableEntry(Scope.Context context, UUID productId, UUID entryId) {

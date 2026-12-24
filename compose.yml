@@ -3,6 +3,11 @@ name: andromeda
 x-runtime: &runtime
   init: true
   stop_grace_period: 40s
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
 
 x-database: &database
   POSTGRES_DB: ${POSTGRES_DB:-almach}
@@ -119,6 +124,7 @@ services:
       context: .
       target: production
     restart: unless-stopped
+    mem_limit: ${ALMACH_MEMORY_LIMIT:-1g}
     depends_on:
       postgres-production:
         condition: service_healthy
@@ -147,6 +153,8 @@ services:
       PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
       PLATFORM_ADMIN_TOTP_SECRET: ${PLATFORM_ADMIN_TOTP_SECRET:-}
       PLATFORM_BOOTSTRAP_PASSWORD: ${PLATFORM_BOOTSTRAP_PASSWORD:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
       STORAGE_REGION: ${STORAGE_REGION:-}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-}
@@ -160,6 +168,59 @@ services:
       - source: jwt_public
         target: JWT_PUBLIC_KEY
 
+  backup:
+    <<: *runtime
+    container_name: almach-backup
+    profiles: [production]
+    image: postgres:18-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres-production:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: postgres-production
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGDATABASE: ${POSTGRES_DB:-almach}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./.backups/production}:/backups
+
+  # Public edge: TLS proxy and frontend. Requires the production profile.
+  web:
+    <<: *runtime
+    container_name: mirach
+    profiles: [edge]
+    build:
+      context: ${MIRACH_PATH:-../Mirach}
+    restart: unless-stopped
+    mem_limit: ${MIRACH_MEMORY_LIMIT:-512m}
+    environment:
+      APP_ORIGIN: https://${PUBLIC_DOMAIN:-localhost}
+      APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-}
+      BACKEND_INTERNAL_URL: http://production:8080/api/v1
+      BACKEND_BFF_SECRET: ${BACKEND_BFF_SECRET:-}
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+
+  proxy:
+    <<: *runtime
+    container_name: almach-proxy
+    profiles: [edge]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
 secrets:
   jwt_private:
     file: ${JWT_PRIVATE_KEY_FILE:-./.secrets/jwt-private.pem}
@@ -167,6 +228,8 @@ secrets:
     file: ${JWT_PUBLIC_KEY_FILE:-./.secrets/jwt-public.pem}
 
 volumes:
+  caddy-data:
+    name: andromeda_caddy-data
   postgres-data:
     name: andromeda_postgres-data
     external: true

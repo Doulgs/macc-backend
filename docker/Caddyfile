@@ -1,0 +1,7 @@
+{$PUBLIC_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy web:3000
+}

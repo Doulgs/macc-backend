@@ -39,11 +39,20 @@ public class TrustedBrand {
         return "https://" + host(request);
     }
 
-    private String host(HttpServletRequest request) {
+    /** Address of the browser. The BFF forwards it with the shared secret; any other caller is its own client. */
+    public String clientAddress(HttpServletRequest request) {
+        String forwarded = trustedProxy(request) ? request.getHeader("X-Almach-Client-IP") : null;
+        return forwarded != null && forwarded.matches("[0-9A-Fa-f:.]{2,45}") ? forwarded : request.getRemoteAddr();
+    }
+
+    private boolean trustedProxy(HttpServletRequest request) {
         String supplied = request.getHeader("X-Almach-BFF-Secret");
-        boolean trustedProxy = secret.length > 0 && supplied != null
+        return secret.length > 0 && supplied != null
                 && MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8));
-        return normalize(trustedProxy ? request.getHeader("X-Forwarded-Host") : request.getServerName());
+    }
+
+    private String host(HttpServletRequest request) {
+        return normalize(trustedProxy(request) ? request.getHeader("X-Forwarded-Host") : request.getServerName());
     }
 
     private String normalize(String host) {

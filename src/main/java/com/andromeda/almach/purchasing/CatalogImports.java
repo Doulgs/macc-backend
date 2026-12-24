@@ -47,7 +47,7 @@ class CatalogImports {
 
     record Request(UUID supplierId, @Valid SupplierInput supplier,
                    @Pattern(regexp = "UPDATE|SKIP") String existing,
-                   @Pattern(regexp = "[0-9]{44}") String invoiceKey,
+                   @Pattern(regexp = "[0-9]{6}[0-9A-Z]{12}[0-9]{26}") String invoiceKey,
                    @NotEmpty @Size(max = MAX_ITEMS) List<@Valid Item> items) {
     }
 

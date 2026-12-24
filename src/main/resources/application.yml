@@ -70,6 +70,12 @@ almach:
   mail-key: ${ALMACH_MAIL_KEY:}
   dev-mode: ${ALMACH_DEV_MODE:false}
   require-email-verification: ${ALMACH_REQUIRE_EMAIL_VERIFICATION:true}
+  # Stripe subscriptions. Without a key, billing is off and no account is restricted.
+  billing:
+    stripe-key: ${STRIPE_SECRET_KEY:}
+    stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    stripe-url: ${STRIPE_API_URL:https://api.stripe.com}
+    trial-days: ${BILLING_TRIAL_DAYS:7}
   # S3-compatible object storage (Backblaze B2). Empty values disable uploads.
   storage:
     endpoint: ${STORAGE_ENDPOINT:}

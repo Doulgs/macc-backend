@@ -244,6 +244,11 @@ class SalesService {
         return row;
     }
 
+    Map<String, Object> createSale(SalesController.Sale input, String key) {
+        var context = scope.workspace("sales.write", FEATURE);
+        return idempotency.apply(context, "sale:create", key, input, () -> sale(null, input));
+    }
+
     Map<String, Object> sale(UUID id, SalesController.Sale input) {
         var context = scope.workspace("sales.write", FEATURE);
         scope.validateWorkspace(context, input.workspaceId());
@@ -449,8 +454,9 @@ class SalesService {
 
     static String normalizeDocument(String document) {
         if (document == null || document.isBlank()) return null;
-        String number = document.replaceAll("[. /-]", "");
-        if (!number.matches("[0-9]{11}|[0-9]{14}")) throw ApiError.bad("Informe um CPF ou CNPJ válido.");
+        String number = document.replaceAll("[. /-]", "").toUpperCase(Locale.ROOT);
+        // Since July 2026 the first 12 characters of a CNPJ may be letters.
+        if (!number.matches("[0-9]{11}|[0-9A-Z]{12}[0-9]{2}")) throw ApiError.bad("Informe um CPF ou CNPJ válido.");
         return number;
     }
 
